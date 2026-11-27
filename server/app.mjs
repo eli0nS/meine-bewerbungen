@@ -15,6 +15,7 @@ import { anonymizedCv, councilArea, validateCouncilResult } from './council.mjs'
 import { assertDraftEvidence, auditSchema, draftPrompt, draftSchema, generateDraft, handoffSchema, installCodex, nativePacket, openCodexLogin, providerStatus } from './agent.mjs';
 import { createNativeQueue } from './native-queue.mjs';
 import { webResults } from './discovery.mjs';
+import { filterCommute } from './commute.mjs';
 
 const root = resolve(fileURLToPath(new URL('..',import.meta.url)));
 const profileSchema = z.object({ name: z.string().max(160), email: z.string().max(200), phone: z.string().max(80), city: z.string().max(160), evidence: z.string().max(16000), criteria: z.string().max(2000), notice: z.string().max(200) }).strict();
@@ -133,6 +134,13 @@ export function createApp({ dataDir, mode='demo', headless=mode==='demo', fixtur
     const input=z.object({cvId:z.string().uuid(),name:z.string().trim().max(160),email:z.union([z.literal(''),z.string().email().max(200)]),preferences:preferencesSchema}).strict().parse(req.body);
     const cv=newestDocument('cv');
     if(mode!=='live'||cv?.id!==input.cvId) throw fail('Der Lebenslauf hat sich geändert. Öffne das Suchprofil erneut.',409);
+    const {commuteMode,commuteStart,commuteKm,commuteMinutes,commuteCarCompany,commuteCarSite}=input.preferences;
+    if(commuteMode&&(!commuteStart||!commuteKm||!commuteMinutes))
+      throw fail('Gib für den Pendelfilter einen öffentlichen Startpunkt und beide Grenzen an.');
+    if(commuteMode&&/\b\d{1,4}[a-z]?\b|@/i.test(commuteStart))
+      throw fail('Verwende als Startpunkt eine öffentliche Haltestelle mit Ortsnamen oder eine PLZ.');
+    if(commuteMode&&Boolean(commuteCarCompany)!==Boolean(commuteCarSite))
+      throw fail('Gib für die Auto-Ausnahme sowohl den Arbeitgeber als auch den Standort an.');
     if(input.preferences.occupation) {
       const normalized=s=>s.normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim();
       if(!normalized(await pdfText(store.document(cv.id))).includes(normalized(input.preferences.occupation)))
@@ -142,7 +150,8 @@ export function createApp({ dataDir, mode='demo', headless=mode==='demo', fixtur
     const state=store.read();editable(state);
     const old=state.preferences||{};
     const preferences={...input.preferences,cvId:cv.id};
-    const changed=JSON.stringify(old)!==JSON.stringify(preferences)||state.profile.name!==input.name||state.profile.email!==input.email;
+    const withoutCommute=values=>Object.fromEntries(Object.entries(values).filter(([key])=>!key.startsWith('commute')));
+    const changed=digest(withoutCommute(old))!==digest(withoutCommute(preferences))||state.profile.name!==input.name||state.profile.email!==input.email;
     if(changed) for(const job of state.jobs.filter(j=>!['sent','unknown'].includes(j.status))) {
       store.invalidate(state,job,'Suchprofil geändert. Prüfe die Antworten und Anlagen erneut.');
       for(const answer of job.answers) {
@@ -241,11 +250,13 @@ export function createApp({ dataDir, mode='demo', headless=mode==='demo', fixtur
     if(url?.trim()) {
       const portal=hostedPortal(url.trim());
       const listing=portal?await publicHostedListing(url.trim(),portal):(await officialListing(parseJobLink(url.trim()))).listing;
-      return res.json({listings:remember(checkPreferences(matchListings([listing],{cvText,existing}),prefs))});
+      const checked=await filterCommute(checkPreferences(matchListings([listing],{cvText,existing}),prefs),prefs);
+      return res.json({...checked,listings:remember(checked.listings)});
     }
     const result=await findJobMatches({cvText,query,place:searchPlace,boards,existing,preferences:prefs});
-    matchedTopics={cvHash:cv.hash,titles:result.listings.slice(0,3).map(j=>j.title)};
-    res.json({...result,listings:remember(result.listings)});
+    const checked=await filterCommute(result.listings,prefs);
+    matchedTopics={cvHash:cv.hash,titles:checked.listings.slice(0,3).map(j=>j.title)};
+    res.json({...result,...checked,listings:remember(checked.listings)});
   });
   app.post('/api/research',async(req,res)=>{
     if(mode!=='live') throw fail('Diese Suche steht im eigenen Arbeitsbereich zur Verfügung.');
@@ -270,7 +281,9 @@ export function createApp({ dataDir, mode='demo', headless=mode==='demo', fixtur
     if(!result) return res.json({status:'waiting'});
     const candidates=webResults.parse(result);
     const cvText=await pdfText(store.document(cv.id));
-    res.json({status:'ready',listings:remember(matchListings(checkPreferences(candidates,prefs),{cvText,query:task.query,place:task.place,existing:store.read().jobs.map(j=>j.target)}))});
+    const listings=matchListings(checkPreferences(candidates,prefs),{cvText,query:task.query,place:task.place,existing:store.read().jobs.map(j=>j.target)});
+    const checked=await filterCommute(listings,prefs);
+    res.json({status:'ready',...checked,listings:remember(checked.listings)});
   });
   app.post('/api/council',async(req,res)=>{
     if(mode!=='live') throw fail('Die Council-Suche läuft im eigenen Arbeitsbereich.');
@@ -329,7 +342,16 @@ export function createApp({ dataDir, mode='demo', headless=mode==='demo', fixtur
       sourceError:task.sourceError,agentError:task.agentError});
     const verified=validateCouncilResult(result,task);
     const listings=checkPreferences(verified.listings.filter(job=>locationMatches(job.location,task.area)),prefs);
-    return res.json({status:'ready',listings,sources:task.sources,sourceError:task.sourceError,checked:verified.result.checked,
+    if(prefs.commuteMode&&!task.commuteResults) {
+      if(!task.checkingCommute) {
+        task.checkingCommute=true;
+        void filterCommute(listings,prefs).then(value=>{task.commuteResults=value;},()=>{
+          task.commuteResults={listings:[],commute:{outside:0,unknown:listings.length,startUnavailable:true,mode:prefs.commuteMode}};
+        });
+      }
+      return res.json({status:'waiting',runner:task.runner,active:[],phase:'commute'});
+    }
+    return res.json({status:'ready',...(task.commuteResults||{listings}),sources:task.sources,sourceError:task.sourceError,checked:verified.result.checked,
       reviewers:verified.result.reviewers,webNote:verified.result.webNote,rated:verified.result.decisions.length});
   });
   app.post('/api/claude/export',async(req,res) => {

@@ -8,6 +8,8 @@ Bearbeite nur einen von der App gestarteten Auftrag. Verwende keine persönliche
 4. Übergebe an `stellen-council` den gleichen Lebenslauf, das Suchgebiet, den fachlichen Schwerpunkt, die jeweiligen `notes` der unabhängigen CV-Bewertungen und alle eindeutigen Kandidaten aus `local` und `web`. Eindeutigkeit anhand des exakten `target`, bei gleichem Link gilt `local`. Setze den Status auf `council`. Verwende die nachstehende Bewertungsregel. Die App prüft Zahlen und Zitate.
 5. Übergib `{"web":[...],"checked":[...],"webNote":"","reviewers":{"core":[...],"transfer":[...]},"decisions":[...]}` per Standardeingabe an `node tools/native-draft.mjs council complete <id>`. Korrigiere eine abgelehnte Antwort anhand der Fehlermeldung und versuche erneut. Bei Abbruch ohne Ergebnis leere die Aktivitätsanzeige mit `council progress <id>`.
 
+Trage bei der Firmenrecherche die vollständige Arbeitsadresse im Feld `location` ein, wenn die Anzeige oder eine offizielle Standortseite sie eindeutig genau dieser Stelle zuordnet. Dazu gehören Straße, Hausnummer, PLZ und Ort. Verwende sonst nur den belegten Ortsnamen. Gib ausschließlich ausdrücklich ortsunabhängige Stellen als vollständig remote aus. Die App prüft Pendelwege selbst nach der Council-Bewertung.
+
 ### Fachprofil
 
 Bewerte unabhängig Kernaufgaben, Fachkenntnisse, Werkzeuge, Qualifikationen und Verantwortungsniveau. Liste ein bis fünf kurze belegbare Befunde aus dem Lebenslauf. Verwende keine Stellendaten und keine Schlussfolgerungen des Transfer-Agenten.

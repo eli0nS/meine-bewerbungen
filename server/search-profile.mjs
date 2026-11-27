@@ -5,7 +5,11 @@ export const preferencesSchema=z.object({
   start:z.union([z.literal(''),z.string().date()]),notice:z.string().trim().max(200),
   salary:optionalNumber(10000000),minimum:optionalNumber(10000000),hours:optionalNumber(100),
   occupation:z.string().trim().max(90).regex(/^[\p{L}\p{M} ()/\-]*$/u).optional(),
-  place:z.string().trim().max(160),workplace:z.enum(['','Hybrid','Remote','Vor Ort'])
+  place:z.string().trim().max(160),workplace:z.enum(['','Hybrid','Remote','Vor Ort']),
+  commuteStart:z.string().trim().max(160).optional(),
+  commuteKm:optionalNumber(300).optional(),commuteMinutes:optionalNumber(360).optional(),
+  commuteMode:z.enum(['','transit-bike','transit','bike','car']).optional(),
+  commuteCarCompany:z.string().trim().max(120).optional(),commuteCarSite:z.string().trim().max(120).optional()
 }).strict();
 
 export function extractContacts(text) {

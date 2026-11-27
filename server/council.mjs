@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { webResults } from './discovery.mjs';
 import { codexResult } from './agent.mjs';
+import { workplaceAddress } from './commute.mjs';
 
 export const munichArea = 'München, Garching, Ottobrunn, Taufkirchen, Unterhaching, Oberhaching, Neubiberg, Haar, Aschheim, Ismaning, Unterföhring, Unterschleißheim, Oberschleißheim, Feldkirchen, Kirchheim bei München, Putzbrunn, Grasbrunn, Brunnthal, Hohenbrunn, Sauerlach, Pullach, Grünwald, Planegg, Gräfelfing, Martinsried, Neuried, Germering, Gilching, Weßling, Oberpfaffenhofen, Starnberg, Gauting, Fürstenfeldbruck, Puchheim, Olching, Gröbenzell, Eichenau, Emmering, Dachau, Karlsfeld, Bergkirchen, Freising, Hallbergmoos, Neufahrn, Eching, Flughafen München, Erding, Poing, Markt Schwaben, Vaterstetten, Baldham, Parsdorf, Haimhausen, Wolfratshausen';
 
@@ -56,7 +57,12 @@ export function anonymizedCv(cv, profile, contacts) {
 
 export function validateCouncilResult(value, {local,cvText}) {
   const result=councilResult.parse(value);
-  const candidates=new Map([...result.web,...local].map(job=>[job.target,job]));
+  const candidates=new Map(result.web.map(job=>[job.target,job]));
+  for(const job of local) {
+    const online=candidates.get(job.target);
+    const address=online&&workplaceAddress(online);
+    candidates.set(job.target,address&&!workplaceAddress(job)?{...job,location:address.text}:job);
+  }
   const reviews=new Map();
   for (const review of result.decisions) {
     const advert=candidates.get(review.target);
@@ -108,7 +114,7 @@ export async function generateCouncil(packet, progress, run=codexResult) {
   const [city,...nearby]=area.split(',').map(place=>place.trim());
   const areas=nearby.length?[city,nearby.join(', ')]:[area];
   const searches=await Promise.allSettled(areas.map(part=>run('Firmenrecherche',
-    'Leite aus den Fachbegriffen passende Berufsbilder und Branchen ab. Entdecke eigenständig Arbeitgeber in der Suchregion. Suche mit verschiedenen deutschen und englischen Berufsbezeichnungen. Prüfe große und kleine Firmen, Mittelstand, Zulieferer, Startups und Forschungsinstitute. Öffne öffentliche Einzelanzeigen auf den Karriereseiten. Jobbörsen sind zusätzliche Fundstellen. Prüfe Aufgaben, Ort und ob die Stelle noch offen ist. Gib zügig bis zu fünf belegte Einzelanzeigen zurück. checked enthält nur tatsächlich geöffnete HTTPS-Seiten. Gib bei fehlendem Webzugriff leere Listen zurück. Keine Anmeldung, keine Portalaktionen.',
+    'Leite aus den Fachbegriffen passende Berufsbilder und Branchen ab. Entdecke eigenständig Arbeitgeber in der Suchregion. Suche mit verschiedenen deutschen und englischen Berufsbezeichnungen. Prüfe große und kleine Firmen, Mittelstand, Zulieferer, Startups und Forschungsinstitute. Öffne öffentliche Einzelanzeigen auf den Karriereseiten. Jobbörsen sind zusätzliche Fundstellen. Prüfe Aufgaben, Ort und ob die Stelle noch offen ist. Gib in location die vollständige Adresse des Arbeitsortes (Straße Hausnummer, PLZ Ort) an, wenn die Anzeige oder eine offizielle Standortseite sie eindeutig dieser Stelle zuordnet. Verwende bei unklarem Einsatzort nur den belegten Ort. Firmenanschriften sind kein Ersatz für den Einsatzort. Markiere nur ausdrücklich vollständig ortsunabhängige Stellen als Remote. Gib zügig bis zu fünf belegte Einzelanzeigen zurück. checked enthält nur tatsächlich geöffnete HTTPS-Seiten. Gib bei fehlendem Webzugriff leere Listen zurück. Keine Anmeldung, keine Portalaktionen.',
     browsing,{topics:keywords,query,area:part},'medium',{web:true,model:councilModel})));
   const available=searches.flatMap(result=>result.status==='fulfilled'&&result.value.checked.length?[result.value]:[]);
   if(!available.length) throw new Error('Codex konnte keine öffentlichen Stellenquellen prüfen. Starte die Suche erneut.');

@@ -17,16 +17,21 @@ let councilTask=sessionStorage.getItem('council-task');
 let councilRunner=councilTask?sessionStorage.getItem('council-runner')||'':'';
 let councilResult=null;
 let activeCouncil='';
+let councilPhase='';
 let councilAgentError='';
 let checkingCouncil=false;
 let surrounding=true;
 const councilNames={research:'Firmenrecherche',core:'Lebenslauf · Fachprofil',transfer:'Lebenslauf · Transferprofil',council:'Council'};
+const commuteNames={transit:'ÖPNV',bike:'Fahrrad',car:'Auto','transit-bike':'ÖPNV oder Fahrrad'};
+const km=value=>Number(value).toLocaleString('de-DE',{maximumFractionDigits:1});
+const mapsCredit='<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap-Mitwirkende</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Karte korrigieren</a> · <a href="https://transitous.org/sources/" target="_blank" rel="noopener noreferrer">ÖPNV-Datenquellen</a>';
 
 function resetCouncil() {
   councilTask=null;
   councilRunner='';
   councilResult=null;
   activeCouncil='';
+  councilPhase='';
   councilAgentError='';
   sessionStorage.removeItem('council-task');
   sessionStorage.removeItem('council-runner');
@@ -272,6 +277,13 @@ function searchProfilePage() {
     <div class="two-fields">${input('Gewünschte Wochenstunden','hours',p.hours,'type="number" min="1" max="100" step="0.5"')}${input('Gewünschter Arbeitsort','place',p.place,'maxlength="160"')}</div>
     ${input('Berufsbezeichnung aus dem Lebenslauf für die Firmenrecherche (optional)','occupation',p.occupation,'maxlength="90"')}
     <label>Arbeitsmodell<select name="workplace">${['','Hybrid','Remote','Vor Ort'].map(v=>`<option value="${v}" ${v===p.workplace?'selected':''}>${v||'Offen'}</option>`).join('')}</select></label>
+    <h3>Arbeitsweg</h3>
+    <div class="two-fields">${input('Öffentlicher Startpunkt','commuteStart',p.commuteStart,'maxlength="160" placeholder="Haltestelle und Ort oder PLZ"')}
+    <label>Verkehrsmittel<select name="commuteMode"><option value="">Kein Pendelfilter</option>${Object.entries(commuteNames).map(([key,label])=>`<option value="${key}" ${key===p.commuteMode?'selected':''}>${label}</option>`).join('')}</select></label></div>
+    <div class="two-fields">${input('Max. Kilometer pro Strecke','commuteKm',p.commuteKm,'type="number" min="1" max="300" step="0.1"')}${input('Max. Minuten für Hin- und Rückweg','commuteMinutes',p.commuteMinutes,'type="number" min="1" max="360"')}</div>
+    <details ${p.commuteCarCompany?'open':''}><summary>Auto-Ausnahme für einen Standort</summary>
+    <div class="two-fields">${input('Arbeitgeber','commuteCarCompany',p.commuteCarCompany,'maxlength="120"')}${input('Standort, z. B. PLZ','commuteCarSite',p.commuteCarSite,'maxlength="120"')}</div></details>
+    <p class="hint">Kartendienste erhalten den öffentlichen Startpunkt sowie die Arbeitsadresse und Routenkoordinaten. Verwende eine Haltestelle oder PLZ. ${mapsCredit}</p>
     <h3>Kontaktdaten für die Portale</h3><p class="hint">Erkannte Angaben aus dem Lebenslauf sind vorbelegt. Prüfe die Schreibweise. Weitere Kontaktdaten kannst du unter Unterlagen ergänzen.</p>
     <div class="two-fields">${input('Vollständiger Name','name',confirmed?state.profile.name:(proposed.name||state.profile.name),'maxlength="160" autocomplete="name"')}${input('E-Mail','email',confirmed?state.profile.email:(proposed.email||state.profile.email),'type="email" maxlength="200" autocomplete="email"')}</div>
     <button class="button primary" type="submit">Suchprofil speichern</button>
@@ -281,12 +293,14 @@ function councilPanel() {
   if(councilRunner&&!councilResult) return `<section class="panel council-progress"><h2>Agentenaktivität</h2>
     <p role="status">${councilAgentError?esc(councilAgentError):activeCouncil?`Arbeitet gerade: <strong>${esc(activeCouncil)}</strong>`:
     councilRunner==='chat'&&councilTask?`Wartet auf den Projektchat. Starte den Skill „meine-bewerbungen“, damit die Agenten den Auftrag übernehmen.`:
-    councilTask?'Die Agenten werden gestartet …':'Die App bereitet die Suche vor und prüft direkte Firmenquellen …'}</p>
+    councilPhase==='commute'?'Die App prüft die Pendelwege …':councilTask?'Die Agenten werden gestartet …':'Die App bereitet die Suche vor und prüft direkte Firmenquellen …'}</p>
     ${councilAgentError&&councilRunner==='codex'?route('connection','KI-Verbindung prüfen'):''}</section>`;
   if(!councilResult) return '';
   const result=councilResult;
   return `<section class="search-results"><div class="section-top"><h2>Stellen mit Council-Empfehlung</h2></div>
     <p class="hint">${result.listings.length} Empfehlungen aus ${result.rated} bewerteten Anzeigen · Empfehlung ab 65 %</p>
+    ${result.commute? `<p class="hint">${result.commute.startUnavailable?'Der öffentliche Startpunkt konnte nicht geprüft werden. Prüfe ihn im Suchprofil. ':''}${result.commute.outside} außerhalb deiner Pendelgrenzen · ${result.commute.unknown} ohne prüfbaren Arbeitsweg</p>
+    <p class="hint">Fahrzeiten sind Schätzungen. ÖPNV ab 7:30 und 17:00 Uhr am nächsten Werktag. Auto ohne Live-Verkehr. ${mapsCredit}</p>`:''}
     ${result.sources?`<p class="hint">Direkte Quellen erreichbar: ${result.sources.checked} von ${result.sources.total}</p>`:''}
     ${result.sourceError?`<p class="hint">Direktsuche: ${esc(result.sourceError)}</p>`:''}
     ${result.webNote?`<p class="hint">${esc(result.webNote)}</p>`:''}
@@ -298,6 +312,7 @@ function councilPanel() {
     ${result.listings.length?result.listings.map(job=>`<article class="result"><div>
       <span class="company-name">${esc(job.employer)} · ${esc(job.location)}</span><h3>${esc(job.title)}</h3>
       <p><strong>${job.council.percent} % Passung</strong> · Aufgaben ${job.council.duties}/50 · Kenntnisse ${job.council.skills}/30 · Erfahrung ${job.council.experience}/20</p>
+      ${job.commute?`<p>${job.commute.mode==='remote'?'Vollständig remote':`${esc(commuteNames[job.commute.mode])} · bis ${km(job.commute.km)} km pro Strecke · ca. ${job.commute.minutes} Min. hin und zurück`}</p>`:''}
       <ul>${job.council.reasons.map(reason=>`<li>${esc(reason)}</li>`).join('')}</ul>
       <details><summary>Belege und offene Anforderungen</summary>
         ${job.council.gaps.length?`<ul>${job.council.gaps.map(gap=>`<li>${esc(gap)}</li>`).join('')}</ul>`:''}
@@ -314,6 +329,7 @@ function applicationsPage() {
     <section class="panel search-panel"><h2>${live()?'Passende Stellen finden':'Beispielstelle finden'}</h2>
       ${needsProfile?searchProfilePage():live()?`<p>Aus deinem Lebenslauf leiten die Agenten passende Berufe und Branchen ab. Sie suchen selbst nach Firmen und offenen Stellen. Du siehst die Empfehlungen, sobald der Council sie geprüft hat.</p>
         ${lastDocument('cv')?'<button class="text-button" id="edit-preferences">Suchprofil bearbeiten</button>':''}
+        ${state.preferences?.commuteMode?`<p class="hint">Arbeitsweg ab ${esc(state.preferences.commuteStart)} · ${esc(commuteNames[state.preferences.commuteMode])} · max. ${km(state.preferences.commuteKm)} km je Strecke und ${km(state.preferences.commuteMinutes)} Min. insgesamt</p>`:''}
         <form id="search-form"  class="form-stack">
           <div class="two-fields">
             ${input('Ort oder Remote (optional)','place',(search.place||'München'),'placeholder="Zum Beispiel München, Remote"')}
@@ -360,10 +376,12 @@ setInterval(async()=>{
       const active=result.active.map(role=>councilNames[role]).filter(Boolean).join(' · ');
       const runner=result.runner||councilRunner||(state.provider==='claude'?'chat':'codex');
       const agentError=result.agentError||'';
-      if(active!==activeCouncil||runner!==councilRunner||agentError!==councilAgentError) {
+      const phase=result.phase||'';
+      if(active!==activeCouncil||runner!==councilRunner||agentError!==councilAgentError||phase!==councilPhase) {
         activeCouncil=active;
         councilRunner=runner;
         councilAgentError=agentError;
+        councilPhase=phase;
         if(page==='applications') render();
       }
     }

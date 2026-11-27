@@ -24,6 +24,8 @@ Gib frühesten Start, Kündigungsfrist, Wochenstunden, Arbeitsort und bevorzugte
 
 Prüfe Name und E-Mail und klicke auf **Suchprofil speichern**. Mehrere E-Mail-Adressen oder uneindeutige Namen erfordern deine Auswahl oder Eingabe. **Suchprofil bearbeiten** öffnet die Angaben erneut. Bei einem neuen Lebenslauf bestätigst du sie erneut.
 
+Unter **Arbeitsweg** kannst du einen öffentlichen Startpunkt (Haltestellenname mit Ort oder PLZ), dein Verkehrsmittel und beide Pendelgrenzen eintragen. Kilometer gelten für jede Strecke. Minuten gelten für Hin- und Rückweg zusammen. Eine Auto-Ausnahme kann auf einen Arbeitgeber und einen Standort begrenzt werden.
+
 ![Suchprofil mit Verfügbarkeit, Gehalt und aus einem fiktiven PDF erkannten Kontaktdaten](../web/anleitung-bilder/suchprofil.png)
 
 ## Passende Stellen finden
@@ -33,6 +35,8 @@ Unter **Bewerbungen** startet **Council-Suche starten** die Suche. München und 
 Mit einer aktiven Codex-Anmeldung startet die App die Agenten direkt. Wer Claude Code gewählt hat, öffnet den Projektchat und startet dort `/meine-bewerbungen`. Unter **Agentenaktivität** siehst du während der Suche, welche Rollen gerade arbeiten.
 
 Die Treffer erscheinen auf derselben Seite unter **Stellen mit Council-Empfehlung**. Der Council vergibt bis zu 50 Punkte für Aufgaben, 30 für Kenntnisse und 20 für Erfahrung. Bei einer Empfehlung ab 65 Punkten erscheinen Begründung, Belege und offene Anforderungen. Über **Originalanzeige öffnen** bewirbst du dich selbst. Bereits angelegte Bewerbungen stehen weiter unten unter **Meine Bewerbungen**.
+
+Mit aktivem Pendelfilter kommen passende Stellen mit prüfbarem Arbeitsweg sowie klar als vollständig remote ausgewiesene Stellen in die Empfehlungen. Die App zählt Stellen mit fehlender Arbeitsadresse oder ungeklärter Route getrennt. ÖPNV-Zeiten enthalten die Wartezeit ab 7:30 bzw. 17:00 Uhr am nächsten Werktag (Montag bis Freitag). Autofahrzeiten berücksichtigen keinen Live-Verkehr. Die Strecken und Zeiten sind Schätzungen ab deinem gewählten öffentlichen Startpunkt.
 
 ![Council-Suche nach dem Hinterlegen des Lebenslaufs mit Ort, Umland und optionalen Stichwörtern](../web/anleitung-bilder/stellensuche.png)
 

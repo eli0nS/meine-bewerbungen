@@ -606,9 +606,14 @@ test('Council starts Codex directly from the search button',async()=>{
   const complete=new Promise(resolve=>{finish=resolve;});
   const env=await setup('success','live',{runCouncil:async(packet,progress)=>{
     assert.match(packet.cvText,/Prüfstände/);
+    assert.doesNotMatch(JSON.stringify(packet),/Musterbahnhof|commuteStart|commuteKm/);
     await progress(['core','transfer']);
     await complete;
-    return {web:[],checked:[],webNote:'',reviewers:{core:['Prüfstände sind belegt.'],transfer:['Testpraxis ist belegt.']},decisions:[]};
+    const job={target:'https://example.org/jobs/pruefstaende',employer:'Fiktives Labor',title:'Testingenieur',location:'München',portal:'Firmenwebsite',
+      description:'Prüfstände für Testsysteme entwickeln und in Betrieb nehmen sowie Messreihen dokumentieren.'};
+    return {web:[job],checked:[job.target],webNote:'',reviewers:{core:['Prüfstände sind belegt.'],transfer:['Testpraxis ist belegt.']},
+      decisions:[{target:job.target,duties:47,skills:24,experience:16,recommendation:true,reasons:['Entwicklung von Prüfständen ist belegt.'],gaps:[],
+        evidence:[{cv:'Prüfstände für Testsysteme',advert:'Prüfstände für Testsysteme entwickeln'}]}]};
   }});
   const browser=await chromium.launch();
   const original=globalThis.fetch;
@@ -623,11 +628,18 @@ test('Council starts Codex directly from the search button',async()=>{
     await env.request('/provider',{provider:'codex'});
     const page=await browser.newPage();
     await page.goto(env.base+'/#stellen');
+    await page.getByRole('button',{name:'Suchprofil bearbeiten'}).click();
+    await page.getByLabel('Öffentlicher Startpunkt').fill('Musterbahnhof München');
+    await page.getByLabel('Verkehrsmittel').selectOption('transit-bike');
+    await page.getByLabel('Max. Kilometer pro Strecke').fill('20');
+    await page.getByLabel('Max. Minuten für Hin- und Rückweg').fill('60');
+    await page.getByRole('button',{name:'Suchprofil speichern'}).click();
     await page.getByRole('button',{name:'Council-Suche starten'}).click();
     await page.getByRole('status').filter({hasText:'Lebenslauf · Fachprofil · Lebenslauf · Transferprofil'}).waitFor();
     assert.equal(await page.getByText(/Wartet auf den Projektchat/).count(),0);
     finish();
     await page.getByRole('heading',{name:'Stellen mit Council-Empfehlung'}).waitFor();
     assert.equal(await page.getByText('Für diesen Suchlauf gibt es keine Empfehlung.').count(),1);
+    assert.equal(await page.getByText(/1 ohne prüfbaren Arbeitsweg/).count(),1);
   } finally {finish();globalThis.fetch=original;await browser.close();await env.close();}
 });
