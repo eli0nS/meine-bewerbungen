@@ -1,10 +1,12 @@
 import { homedir } from 'node:os';
 import { join,resolve } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
+import { DatabaseSync } from 'node:sqlite';
 import { completeNativeRequest, pendingRequests, readNativeRequest, updateNativeProgress } from '../server/native-queue.mjs';
 import { handoffSchema } from '../server/agent.mjs';
 import { webResults } from '../server/discovery.mjs';
 import { councilTopics, validateCouncilResult } from '../server/council.mjs';
+import { createJobHistory } from '../server/job-history.mjs';
 import { appIsRunning, browserAddress } from './browser-start.mjs';
 
 const data=resolve(process.env.ATELIER_DATA_DIR||join(homedir(),'.bewerbungsatelier'));
@@ -53,8 +55,14 @@ try {
     console.log(JSON.stringify(await readNativeRequest(folder,id||'')));
   } else if(command==='complete') {
     const raw=await readJsonInput();
-    const result=council?validateCouncilResult(raw,await readNativeRequest(folder,id||'')).result:(research?webResults:handoffSchema).parse(raw);
+    const validated=council?validateCouncilResult(raw,await readNativeRequest(folder,id||'')):null;
+    const result=validated?validated.result:(research?webResults:handoffSchema).parse(raw);
     await completeNativeRequest(folder,id||'',result);
+    if(council||research) {
+      const db=new DatabaseSync(join(data,'live','atelier.sqlite'));
+      try { createJobHistory(db).record(validated?.found||result); }
+      finally { db.close(); }
+    }
     console.log(council?'Council-Ergebnis an die App übergeben.':research?'Suchergebnisse zur lokalen Prüfung übergeben.':'Entwurf übergeben. Prüfung und Versandentscheidung erfolgen in der Browser-App.');
   } else throw new Error('Verwende status, list, wait, read <id> oder complete <id>.');
 } catch(error) {

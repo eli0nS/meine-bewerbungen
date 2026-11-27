@@ -88,14 +88,16 @@ export function validateCouncilResult(value, {local,cvText,focus}) {
     reviews.set(review.target,review);
   }
   if (reviews.size!==candidates.size) throw new Error('Der Council muss jede gefundene Anzeige bewerten.');
-  return { result, listings: [...candidates.values()].flatMap(job=>{
+  const found=[...candidates.values()].map(job=>{
     const review=reviews.get(job.target);
     const percent=review.duties+review.skills+review.experience;
-    return review.recommendation && percent>=65 && matchesRoleFocus(job,focus) ? [{...job,council:{...review,percent}}] : [];
-  }).sort((a,b)=>b.council.percent-a.council.percent) };
+    return {...job,council:{...review,percent}};
+  });
+  return {result,found,listings:found.filter(job=>job.council.recommendation&&job.council.percent>=65&&matchesRoleFocus(job,focus))
+    .sort((a,b)=>b.council.percent-a.council.percent)};
 }
 
-export async function generateCouncil(packet, progress, run=codexResult) {
+export async function generateCouncil(packet, progress, run=codexResult, onFound=()=>{}) {
   const {topics,query,area,cvText,local,skills='',focus=''}=packet;
   const roleRule=focus==='engineering'?' '+engineeringRule:'';
   const running=new Set(['core','transfer']);
@@ -155,6 +157,7 @@ export async function generateCouncil(packet, progress, run=codexResult) {
     ].filter(Boolean).join(' ').slice(0,500)
   };
   const candidates=[...new Map([...search.web,...local].map(job=>[job.target,job])).values()];
+  await onFound(search.web);
   await progress(['council']);
   const batches=[];
   for(let offset=0;offset<candidates.length;offset+=12) batches.push(candidates.slice(offset,offset+12));

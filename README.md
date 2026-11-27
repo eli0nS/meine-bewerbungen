@@ -20,7 +20,7 @@ Die Council-Suche prüft öffentliche Stellen in München und im gewählten Umla
 
 1. **Lebenslauf hinzufügen.** Die PDF bleibt im privaten Datenordner des Betriebssystemkontos. Ort und Stichwörter können die Suche einschränken.
 2. **Council-Suche starten.** Mit Codex startet die App die Agenten direkt. Wer Claude Code gewählt hat, übernimmt den Auftrag im Projektchat über `/meine-bewerbungen`. Die Suche nutzt öffentlich zugängliche Stellen und die Webwerkzeuge des Clients.
-3. **Empfehlungen lesen.** Unter **Bewerbungen → Stellen mit Council-Empfehlung** zeigt die App die belegte Passung und offene Anforderungen. **Originalanzeige öffnen** führt zur manuellen Bewerbung.
+3. **Empfehlungen lesen.** Unter **Bewerbungen → Stellen mit Council-Empfehlung** zeigt die App die belegte Passung und offene Anforderungen. Der **Stellenverlauf** bewahrt die Funde aus früheren Suchläufen auf. **Originalanzeige öffnen** führt zur manuellen Bewerbung.
 4. **Vorhandene Entwürfe prüfen.** Unter **Meine Bewerbungen** bleiben die bereits angelegten Entwürfe mit Anschreiben, Antworten und Unterlagen verfügbar. Der Beispielmodus zeigt außerdem die Formularfreigabe im lokalen Testportal.
 
 ## Modellwahl und Kontingent

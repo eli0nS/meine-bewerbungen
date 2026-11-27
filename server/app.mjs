@@ -17,6 +17,7 @@ import { createNativeQueue } from './native-queue.mjs';
 import { webResults } from './discovery.mjs';
 import { filterCommute } from './commute.mjs';
 import { recentExperience } from './recent-experience.mjs';
+import { restoreCouncilHistory } from './job-history.mjs';
 
 const root = resolve(fileURLToPath(new URL('..',import.meta.url)));
 const profileSchema = z.object({ name: z.string().max(160), email: z.string().max(200), phone: z.string().max(80), city: z.string().max(160), evidence: z.string().max(16000), criteria: z.string().max(2000), notice: z.string().max(200) }).strict();
@@ -47,7 +48,9 @@ export function createApp({ dataDir, mode='demo', headless=mode==='demo', fixtur
   const fixtures = new Map();
   const native = createNativeQueue(join(dataDir,'native-inbox'));
   const research = createNativeQueue(join(dataDir,'research-inbox'));
-  const council = createNativeQueue(join(dataDir,'council-inbox'));
+  const councilFolder=join(dataDir,'council-inbox');
+  const council = createNativeQueue(councilFolder);
+  if(mode==='live') restoreCouncilHistory(store.jobHistory,councilFolder);
   const discovered = new Map();
   let matchedTopics;
   function remember(listings) {
@@ -130,6 +133,12 @@ export function createApp({ dataDir, mode='demo', headless=mode==='demo', fixtur
     }
     res.json({...store.read(),documents:store.documents(),contactSuggestions:cv?.id===extracted?.id?extracted:null,
       mode,csrf,preparing,preparationStage,nativePending:native.pending(),entry});
+  });
+  app.get('/api/job-history',(req,res)=>{
+    if(mode!=='live') throw fail('Der Stellenverlauf gehört zum eigenen Arbeitsbereich.',404);
+    const {offset}=z.object({offset:z.coerce.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0)}).parse(req.query);
+    const limit=25;
+    res.json({...store.jobHistory.list(limit,offset),offset,limit});
   });
   app.post('/api/search-profile',async(req,res)=>{
     const input=z.object({cvId:z.string().uuid(),name:z.string().trim().max(160),email:z.union([z.literal(''),z.string().email().max(200)]),preferences:preferencesSchema}).strict().parse(req.body);
@@ -251,10 +260,13 @@ export function createApp({ dataDir, mode='demo', headless=mode==='demo', fixtur
     if(url?.trim()) {
       const portal=hostedPortal(url.trim());
       const listing=portal?await publicHostedListing(url.trim(),portal):(await officialListing(parseJobLink(url.trim()))).listing;
-      const checked=await filterCommute(checkPreferences(matchListings([listing],{cvText,existing}),prefs),prefs);
+      const matches=checkPreferences(matchListings([listing],{cvText,existing}),prefs);
+      store.jobHistory.record(matches);
+      const checked=await filterCommute(matches,prefs);
       return res.json({...checked,listings:remember(checked.listings)});
     }
     const result=await findJobMatches({cvText,query,place:searchPlace,boards,existing,preferences:prefs});
+    store.jobHistory.record(result.listings);
     const checked=await filterCommute(result.listings,prefs);
     matchedTopics={cvHash:cv.hash,titles:checked.listings.slice(0,3).map(j=>j.title)};
     res.json({...result,...checked,listings:remember(checked.listings)});
@@ -321,15 +333,21 @@ export function createApp({ dataDir, mode='demo', headless=mode==='demo', fixtur
     const local=feeds.listings.filter(job=>job.target).slice(0,16).map(job=>({...job,description:job.description.slice(0,4500)}));
     const packet={topics,query,area,local,cvText:masked,skills:maskedSkills,focus};
     const id=await council.issue(packet,{hash,target:'council',local,cvText:masked,cvId:cv.id,prefsHash,
-      area,sources:feeds.sources,sourceError:feeds.sourceError,runner,focus,roles},{reuseCompleted:false});
+      area,sources:feeds.sources,sourceError:feeds.sourceError,runner,focus,roles,foundAt:now()},{reuseCompleted:false});
     const task=council.get(id);
+    if(!task.directSaved) {
+      store.jobHistory.record(feeds.listings,task.foundAt);
+      task.directSaved=true;
+    }
     if(runner==='codex'&&(!task.started||task.agentError)) {
       task.started=true;
       delete task.agentError;
       const progress=roles=>council.progressUpdate(id,roles);
       void (async()=>{
         try {
-          const result=await runCouncil(packet,progress);
+          const result=await runCouncil(packet,progress,jobs=>store.jobHistory.record(jobs,task.foundAt));
+          store.jobHistory.record(validateCouncilResult(result,packet).found,task.foundAt);
+          task.historySaved=true;
           await council.complete(id,result);
         } catch(error) {
           task.agentError=error.message;
@@ -350,6 +368,10 @@ export function createApp({ dataDir, mode='demo', headless=mode==='demo', fixtur
     if(!result) return res.json({status:'waiting',runner:task.runner,active:await council.progress(req.params.id),sources:task.sources,
       sourceError:task.sourceError,agentError:task.agentError});
     const verified=validateCouncilResult(result,task);
+    if(!task.historySaved) {
+      store.jobHistory.record(verified.found,task.foundAt);
+      task.historySaved=true;
+    }
     const listings=checkPreferences(verified.listings.filter(job=>locationMatches(job.location,task.area)),prefs);
     if(prefs.commuteMode&&!task.commuteResults) {
       if(!task.checkingCommute) {

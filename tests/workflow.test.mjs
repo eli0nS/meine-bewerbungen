@@ -599,6 +599,7 @@ test('Council hides candidates until separate reviews are complete and only offe
     const invalid={...result,decisions:result.decisions.slice(0,1)};
     await assert.rejects(nativeCommand(env,['council','complete',id],JSON.stringify(invalid)));
     await nativeCommand(env,['council','complete',id],JSON.stringify(result));
+    assert.equal((await env.request('/job-history',{},'GET')).body.total,2);
     await page.getByText('83 % Passung',{exact:true}).waitFor();
     assert.equal(await page.getByRole('link',{name:/Originalanzeige öffnen/}).count(),1);
     assert.equal(await page.getByRole('link',{name:/Originalanzeige öffnen/}).getAttribute('href'),job.target);
@@ -606,11 +607,16 @@ test('Council hides candidates until separate reviews are complete and only offe
     assert.equal(await page.getByText('Geprüfte Jobbörsen · Stepstone').isVisible(),true);
     assert.equal(await page.getByRole('button',{name:/Bewerbung vorbereiten/}).count(),0);
     assert.equal(await page.getByText(/Arbeitet gerade/).count(),0);
+    await page.getByRole('button',{name:/Stellenverlauf/}).click();
+    await page.getByRole('heading',{name:'Stellenverlauf',exact:true}).waitFor();
+    await page.getByText('1–2 von 2 Stellen').waitFor();
+    assert.equal(await page.getByRole('link',{name:/Anzeige öffnen/}).count(),2);
   } finally {globalThis.fetch=original;await browser.close();await env.close();}
 });
 
 test('Council starts Codex directly from the search button',async()=>{
   let finish;
+  let completedRuns=0;
   const complete=new Promise(resolve=>{finish=resolve;});
   const env=await setup('success','live',{runCouncil:async(packet,progress)=>{
     assert.match(packet.cvText,/Prüfstände/);
@@ -620,7 +626,7 @@ test('Council starts Codex directly from the search button',async()=>{
     assert.doesNotMatch(JSON.stringify(packet),/Musterbahnhof|commuteStart|commuteKm/);
     await progress(['core','transfer']);
     await complete;
-    const job={target:'https://example.org/jobs/pruefstaende',employer:'Fiktives Labor',title:'Testingenieur',location:'München',portal:'Firmenwebsite',
+    const job={target:'https://example.org/jobs/pruefstaende-'+(++completedRuns),employer:'Fiktives Labor',title:'Testingenieur',location:'München',portal:'Firmenwebsite',
       description:'Prüfstände für Testsysteme entwickeln und in Betrieb nehmen sowie Messreihen dokumentieren.'};
     const jobs=[job,{...job,title:'Elektroniker für Prüfsysteme',target:'https://example.org/jobs/elektroniker'},
       {...job,title:'Kfz-Mechatroniker im Versuch',target:'https://example.org/jobs/kfz'}];
@@ -666,5 +672,8 @@ test('Council starts Codex directly from the search button',async()=>{
     await page.getByRole('button',{name:'Council-Suche starten'}).click();
     assert.notEqual((await (await retry).json()).id,firstId);
     await page.getByRole('heading',{name:'Stellen mit Council-Empfehlung'}).waitFor();
+    const archive=(await env.request('/job-history',{},'GET')).body;
+    assert.equal(archive.total,4);
+    assert.equal(archive.rows.filter(job=>job.title==='Testingenieur').length,2);
   } finally {finish();globalThis.fetch=original;await browser.close();await env.close();}
 });

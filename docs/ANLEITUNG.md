@@ -42,6 +42,10 @@ Mit aktivem Pendelfilter enthalten die Empfehlungen Stellen innerhalb deiner Pen
 
 ![Council-Suche nach dem Hinterlegen des Lebenslaufs mit Ort, Umland und optionalen Stichwörtern](../web/anleitung-bilder/stellensuche.png)
 
+Öffne unter **Bewerbungen** den **Stellenverlauf**, um Funde aus früheren Suchen aufzurufen. Dort findest du auch Stellen mit offenem Arbeitsweg oder ohne Council-Empfehlung. Neue Suchen ergänzen die Liste. Bei einem erneuten Fund derselben Anzeigenadresse aktualisiert die App den vorhandenen Eintrag. Die angezeigten Punkte stammen aus der letzten Council-Bewertung dieser Anzeige.
+
+![Stellenverlauf mit zwei gespeicherten fiktiven Anzeigen und ihren Council-Punktzahlen](../web/anleitung-bilder/stellenverlauf.png)
+
 ## Eine Schreibvorlage wählen
 
 Öffne **Schreibvorlage → Muster-PDF auswählen**. Nimm ein früheres Anschreiben, dessen Ton zu dir passt. Der Dateiname und **Aktive Vorlage · PDF herunterladen** zeigen, welches Muster für neue Entwürfe gilt. Mit **PDF austauschen** wechselst du die Vorlage.

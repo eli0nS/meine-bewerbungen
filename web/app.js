@@ -1,7 +1,7 @@
 const app = document.querySelector('#app');
 const dialog = document.querySelector('#review-dialog');
 let state;
-const hashPages={'#anbieter':'connection','#schreibvorlage':'template','#unterlagen':'documents','#stellen':'applications'};
+const hashPages={'#anbieter':'connection','#schreibvorlage':'template','#unterlagen':'documents','#stellen':'applications','#verlauf':'jobHistory'};
 let page = hashPages[location.hash] || 'overview';
 let selected = null;
 let tab = 'letter';
@@ -20,6 +20,9 @@ let activeCouncil='';
 let councilPhase='';
 let councilAgentError='';
 let checkingCouncil=false;
+let jobHistory=null;
+let jobHistoryError='';
+let loadingJobHistory=false;
 let surrounding=true;
 const councilNames={research:'Firmenrecherche',boards:'Jobbörsenrecherche',core:'Lebenslauf · Fachprofil',transfer:'Lebenslauf · Transferprofil',council:'Council'};
 const commuteNames={transit:'ÖPNV',bike:'Fahrrad',car:'Auto','transit-bike':'ÖPNV oder Fahrrad'};
@@ -82,6 +85,7 @@ async function refresh() {
   }
   if(!state||cvId(state)!==cvId(next)) search.place=next.preferences?.place||'';
   state=next; if(!selected&&state.jobs.length) selected=state.jobs[0].id; render();
+  if(page==='jobHistory'&&live()) void loadJobHistory();
 }
 function navigate(next) {
   page=next;
@@ -89,6 +93,7 @@ function navigate(next) {
   document.querySelector('#main').focus({preventScroll:true});
   window.scrollTo(0,0);
   if(page==='connection' && live()) checkProviders();
+  if(page==='jobHistory' && live()) void loadJobHistory();
 }
 window.addEventListener('hashchange',()=>{
   const next=hashPages[location.hash];
@@ -156,6 +161,7 @@ function pageContent(docs) {
   if(page==='template') return templatePage();
   if(page==='connection') return connectionPage();
   if(page==='applications') return applicationsPage();
+  if(page==='jobHistory') return live()?jobHistoryPage():applicationsPage();
   if(state.jobs.length) return inboxPage();
 
   const cv=lastDocument('cv');
@@ -334,7 +340,10 @@ function applicationsPage() {
   const job=current();
   const needsProfile=live()&&lastDocument('cv')&&(editingPreferences||state.preferences?.cvId!==lastDocument('cv').id);
   const visible=state.jobs.filter(j=>filter==='all'||j.status===filter);
-  return `${title('Bewerbungen',live()?'Finde passende Stellen in deiner Region und bewirb dich über die Originalanzeige.':'Bereite eine fiktive Bewerbung vor und teste die Freigabe.',state.jobs.length?'<button class="button secondary" id="export-overview" type="button">Übersicht als HTML speichern</button>':'')}
+  const actions=(live()||state.jobs.length)?`<div class="provider-actions">
+    ${live()?route('jobHistory','Stellenverlauf'):''}
+    ${state.jobs.length?'<button class="button secondary" id="export-overview" type="button">Übersicht als HTML speichern</button>':''}</div>`:'';
+  return `${title('Bewerbungen',live()?'Finde passende Stellen in deiner Region und bewirb dich über die Originalanzeige.':'Bereite eine fiktive Bewerbung vor und teste die Freigabe.',actions)}
     ${state.jobs.length?`<details class="new-application" ${searchExpanded?'open':''}><summary>${live()?'Stellen mit Council suchen':'Weitere Beispielstelle vorbereiten'}</summary>`:''}
     <section class="panel search-panel"><h2>${live()?'Passende Stellen finden':'Beispielstelle finden'}</h2>
       ${needsProfile?searchProfilePage():live()?`<p>Die Agenten suchen auf Firmenkarriereseiten und Jobbörsen. Der Council bewertet die Aufgaben und Skills aus deinen jüngsten Berufsstationen.</p>
@@ -361,6 +370,45 @@ function applicationsPage() {
     ${state.jobs.length?`<div class="review-layout"><section class="application-list" aria-label="Bewerbungsauswahl">${visible.map(j=>`<button class="application-item ${selected===j.id?'active':''}" data-job="${j.id}" ${selected===j.id?'aria-current="true"':''}><span class="company-name">${esc(j.employer)}</span><strong>${esc(j.title)}</strong><small>${esc(j.location)}</small>${badge(j.status)}</button>`).join('')||'<p>Keine Bewerbung mit diesem Status.</p>'}</section><section class="review-panel">${job&&visible.includes(job)?review(job):empty('Wähle eine Bewerbung.','Der vollständige Entwurf erscheint hier.')}</section></div>`:empty('Noch keine Bewerbungen','Sobald du einen Entwurf erstellst, erscheint er hier.')}`:''}`;
 }
 
+async function loadJobHistory(offset=jobHistory?.offset||0) {
+  if(loadingJobHistory) return;
+  loadingJobHistory=true;
+  jobHistoryError='';
+  try {
+    jobHistory=await get('/job-history?offset='+offset);
+  } catch(error) { jobHistoryError=error.message; }
+  finally {
+    loadingJobHistory=false;
+    if(page==='jobHistory') {
+      const focused=document.activeElement?.id;
+      render();
+      if(focused) document.getElementById(focused)?.focus({preventScroll:true});
+    }
+  }
+}
+
+function jobHistoryPage() {
+  const result=jobHistory;
+  const previous=result&&result.offset>0;
+  const more=result&&result.offset+result.limit<result.total;
+  return `${title('Stellenverlauf','Alle gespeicherten Stellen aus deinen Suchläufen.',route('applications','Zur Stellensuche'))}
+    ${jobHistoryError?`<p role="status">${esc(jobHistoryError)}</p>`:''}
+    ${result?`<p class="hint" role="status">${result.total===0?'Noch keine Stellen gespeichert.':`${result.offset+1}–${result.offset+result.rows.length} von ${result.total} Stellen`}</p>`:
+      jobHistoryError?'':'<p role="status">Stellenverlauf wird geladen …</p>'}
+    ${result?.rows.map(job=>`<article class="result"><div>
+      <span class="company-name">${esc(job.employer)}${job.location?' · '+esc(job.location):''}</span>
+      <h2>${esc(job.title)}</h2>
+      <p>Zuletzt gefunden am ${new Date(job.lastSeen).toLocaleDateString('de-DE')}${job.portal?' · '+esc(job.portal):''}
+        ${job.score===null?'':` · Letzte Council-Bewertung ${job.score} %`}</p>
+      ${job.description?`<details><summary>Aufgaben ansehen</summary><p>${esc(job.description)}</p></details>`:''}
+    </div><a class="button secondary" href="${esc(job.target)}" target="_blank" rel="noopener noreferrer">Anzeige öffnen ↗</a></article>`).join('')||''}
+    <div class="provider-actions">
+      <button type="button" class="button secondary" id="job-history-reload">Aktualisieren</button>
+      ${previous?'<button type="button" class="button secondary" id="job-history-previous">Zurück</button>':''}
+      ${more?'<button type="button" class="button secondary" id="job-history-more">Weitere Stellen</button>':''}
+    </div>`;
+}
+
 async function prepareExample(index) {
   const {source}=listings[index];
   const result=await api('/prepare',{source});
@@ -383,6 +431,7 @@ setInterval(async()=>{
       councilResult=result;
       activeCouncil='';
       if(page==='applications') render();
+      if(page==='jobHistory') void loadJobHistory();
     } else {
       const active=result.active.map(role=>councilNames[role]).filter(Boolean).join(' · ');
       const runner=result.runner||councilRunner||(state.provider==='claude'?'chat':'codex');
@@ -460,6 +509,9 @@ function reviewBody(job){const locked=['sending','sent','unknown'].includes(job.
 }
 
 function bind(){
+  document.querySelector('#job-history-reload')?.addEventListener('click',()=>loadJobHistory(0));
+  document.querySelector('#job-history-previous')?.addEventListener('click',()=>loadJobHistory(jobHistory.offset-jobHistory.limit));
+  document.querySelector('#job-history-more')?.addEventListener('click',()=>loadJobHistory(jobHistory.offset+jobHistory.limit));
   document.querySelector('#edit-preferences')?.addEventListener('click',()=>{editingPreferences=true;render();document.querySelector('#search-profile input')?.focus();});
   document.querySelector('#search-profile')?.addEventListener('submit',event=>{
     event.preventDefault();

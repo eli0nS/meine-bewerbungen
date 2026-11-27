@@ -14,9 +14,9 @@ const dataRoot=resolve(process.env.ATELIER_DATA_DIR||join(homedir(),'.bewerbungs
 const entry={};
 const servers=[];
 
-async function runCouncil(packet,progress) {
+async function runCouncil(packet,progress,onFound) {
   if((await providerStatus('codex')).status!=='ready') throw new Error('Verbinde Codex unter „KI-Anbieter“ und starte die Suche erneut.');
-  return generateCouncil(packet,progress);
+  return generateCouncil(packet,progress,undefined,onFound);
 }
 
 function start(mode,port) {

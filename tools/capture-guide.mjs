@@ -48,6 +48,15 @@ try {
   await page.getByRole('button',{name:'Council-Suche starten'}).waitFor();
   await page.locator('#toast.show').waitFor({state:'hidden'});
   await page.screenshot({path:join(assets,'stellensuche.png')});
+  live.store.jobHistory.record([
+    {target:'https://example.org/jobs/pruefsysteme',employer:'Nordstern Systeme',title:'Entwicklungsingenieur:in Prüfsysteme',
+      location:'München',portal:'Firmenkarriere',description:'Prüfaufbauten entwickeln und Messreihen betreuen.',council:{percent:86}},
+    {target:'https://example.org/jobs/messtechnik',employer:'Isar Messtechnik',title:'Testingenieur:in Messtechnik',
+      location:'Garching',portal:'Jobbörse',description:'Testabläufe planen und Versuche auswerten.',council:{percent:74}}
+  ],'2026-10-15T09:00:00Z');
+  await page.getByRole('button',{name:/Stellenverlauf/}).click();
+  await page.getByText('1–2 von 2 Stellen').waitFor();
+  await page.screenshot({path:join(assets,'stellenverlauf.png')});
   await context.route('**/api/providers/codex',route=>route.fulfill({json:{status:'signed_out',help:'Melde dich im Browser mit deinem ChatGPT-Konto an.',installUrl:'https://learn.chatgpt.com/docs/codex/cli'}}));
   await context.route('**/api/providers/claude',route=>route.fulfill({json:{status:'manual',help:'Öffne dieses Repo in Claude Code und nutze /meine-bewerbungen. Die Anmeldung läuft in Claude Code.',installUrl:'https://code.claude.com/docs/en/setup'}}));
   await page.goto(entry.live+'/#anbieter');
