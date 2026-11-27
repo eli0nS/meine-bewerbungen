@@ -73,6 +73,8 @@ const specialties=[
   ['Einzelhandel',/\b(einzelhandel\w*|kassier\w*|retail|verkauf\w*)\b/],
   ['Verwaltung',/\b(verwaltung\w*|sachbearbeit\w*|burokauf\w*|administration)\b/]
 ];
+const engineeringTopics=new Set(['Prüftechnik','Messtechnik','Elektrotechnik','Automatisierung','Konstruktion','Software']);
+const profileSpecialties=focus=>focus==='engineering'?specialties.filter(([label])=>engineeringTopics.has(label)):specialties;
 const locationNames={munich:['munich','munchen','muenchen'],munchen:['munich','munchen','muenchen'],muenchen:['munich','munchen','muenchen'],cologne:['cologne','koln','koeln'],koln:['cologne','koln','koeln'],germany:['germany','deutschland'],deutschland:['germany','deutschland']};
 
 async function boardListings(board) {
@@ -89,8 +91,8 @@ async function boardListings(board) {
   });
 }
 
-export function searchTopics(cvText) {
-  return specialties.filter(([,pattern])=>pattern.test(normalize(cvText))).map(([label])=>label);
+export function searchTopics(cvText,focus) {
+  return profileSpecialties(focus).filter(([,pattern])=>pattern.test(normalize(cvText))).map(([label])=>label);
 }
 
 export async function findJobMatches({cvText,query='',place='',boards=[],existing=[],preferences={}}) {
@@ -101,12 +103,12 @@ export async function findJobMatches({cvText,query='',place='',boards=[],existin
     const key=`${board.region}:${board.board}`;
     if(!unique.has(key)) unique.set(key,board);
   }
-  const feeds=[...publicFeeds,...companySources(searchTopics(cvText))];
+  const feeds=[...publicFeeds,...companySources(searchTopics(cvText,preferences.roleFocus))];
   const results=await Promise.allSettled([...Array.from(unique.values(),boardListings),...feeds.map(load=>load())]);
   const reached=results.filter(result=>result.status==='fulfilled');
   if(!reached.length) throw new Error('Die Stellenportale sind gerade nicht erreichbar. Versuche die Suche später erneut oder füge eine konkrete Anzeige ein.');
   const candidates=reached.flatMap(result=>result.value);
-  return {listings:matchListings(checkPreferences(candidates,preferences),{cvText,query,place,existing}),sources:{checked:reached.length,total:results.length}};
+  return {listings:matchListings(checkPreferences(candidates,preferences),{cvText,query,place,existing,focus:preferences.roleFocus}),sources:{checked:reached.length,total:results.length}};
 }
 
 export function locationMatches(location, place) {
@@ -116,14 +118,15 @@ export function locationMatches(location, place) {
     (['remote','homeoffice','home office'].includes(name)&&/\b(remote|home office|homeoffice)\b/i.test(actual)));
 }
 
-export function matchListings(candidates,{cvText,query='',place='',existing=[]}) {
+export function matchListings(candidates,{cvText,query='',place='',existing=[],focus}) {
   if (!cvText?.trim()) return [];
   const previous=new Set(existing);
   const cv=normalize(cvText);
   const profileWords=words(cv);
-  const relevant=specialties.filter(([,pattern])=>pattern.test(cv));
+  const subjects=profileSpecialties(focus);
+  const relevant=subjects.filter(([,pattern])=>pattern.test(cv));
   const queryWords=words(query);
-  const querySpecialties=specialties.filter(([,pattern])=>pattern.test(normalize(query)));
+  const querySpecialties=subjects.filter(([,pattern])=>pattern.test(normalize(query)));
   const matches=[];
   for(const job of candidates) {
     if(previous.has(job.target)) continue;

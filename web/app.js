@@ -276,6 +276,8 @@ function searchProfilePage() {
     <div class="two-fields">${input('Gehaltsuntergrenze · EUR brutto/Jahr','minimum',p.minimum,'type="number" min="1" max="10000000"')}${input('Gehaltswunsch · EUR brutto/Jahr','salary',p.salary,'type="number" min="1" max="10000000"')}</div>
     <div class="two-fields">${input('Gewünschte Wochenstunden','hours',p.hours,'type="number" min="1" max="100" step="0.5"')}${input('Gewünschter Arbeitsort','place',p.place,'maxlength="160"')}</div>
     ${input('Berufsbezeichnung aus dem Lebenslauf für die Firmenrecherche (optional)','occupation',p.occupation,'maxlength="90"')}
+    <label>Zielprofil<select name="roleFocus"><option value="">Aus meinen Berufsstationen ableiten</option>
+    <option value="engineering" ${p.roleFocus==='engineering'?'selected':''}>Entwicklung und Testing auf Ingenieurniveau</option></select></label>
     <label>Arbeitsmodell<select name="workplace">${['','Hybrid','Remote','Vor Ort'].map(v=>`<option value="${v}" ${v===p.workplace?'selected':''}>${v||'Offen'}</option>`).join('')}</select></label>
     <h3>Arbeitsweg</h3>
     <div class="two-fields">${input('Öffentlicher Startpunkt','commuteStart',p.commuteStart,'maxlength="160" placeholder="Haltestelle und Ort oder PLZ"')}
@@ -318,6 +320,7 @@ function councilPanel() {
     ${result.sourceError?`<p class="hint">Direktsuche: ${esc(result.sourceError)}</p>`:''}
     ${result.webNote?`<p class="hint">${esc(result.webNote)}</p>`:''}
     <details><summary>Quellen und Lebenslaufbewertungen ansehen</summary>
+      ${result.roles?.length?`<h3>Bewertete Berufsstationen</h3><ul>${result.roles.map(role=>`<li>${esc(role)}</li>`).join('')}</ul>`:''}
       <p class="hint">${result.checkedJobBoards?.length?`Geprüfte Jobbörsen · ${result.checkedJobBoards.map(esc).join(', ')}`:'Keine öffentlich prüfbare Jobbörse im Quellenprotokoll.'}</p>
       <p class="hint">${result.checked.length} vom Rechercheagenten geprüfte Webquellen</p>
       <ul>${result.checked.map(url=>`<li><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(new URL(url).hostname)}</a></li>`).join('')}</ul>
@@ -334,8 +337,9 @@ function applicationsPage() {
   return `${title('Bewerbungen',live()?'Finde passende Stellen in deiner Region und bewirb dich über die Originalanzeige.':'Bereite eine fiktive Bewerbung vor und teste die Freigabe.',state.jobs.length?'<button class="button secondary" id="export-overview" type="button">Übersicht als HTML speichern</button>':'')}
     ${state.jobs.length?`<details class="new-application" ${searchExpanded?'open':''}><summary>${live()?'Stellen mit Council suchen':'Weitere Beispielstelle vorbereiten'}</summary>`:''}
     <section class="panel search-panel"><h2>${live()?'Passende Stellen finden':'Beispielstelle finden'}</h2>
-      ${needsProfile?searchProfilePage():live()?`<p>Die Agenten suchen auf Firmenkarriereseiten und Jobbörsen nach Stellen, die zu deinem Lebenslauf passen. Die Ergebnisse erscheinen nach der Council-Prüfung.</p>
+      ${needsProfile?searchProfilePage():live()?`<p>Die Agenten suchen auf Firmenkarriereseiten und Jobbörsen. Der Council bewertet die Aufgaben und Skills aus deinen jüngsten Berufsstationen.</p>
         ${lastDocument('cv')?'<button class="text-button" id="edit-preferences">Suchprofil bearbeiten</button>':''}
+        ${state.preferences?.roleFocus==='engineering'?'<p class="hint">Zielprofil · Entwicklung und Testing auf Ingenieurniveau</p>':''}
         ${state.preferences?.commuteMode?`<p class="hint">Arbeitsweg ab ${esc(state.preferences.commuteStart)} · ${esc(commuteNames[state.preferences.commuteMode])} · max. ${km(state.preferences.commuteKm)} km je Strecke und ${km(state.preferences.commuteMinutes)} Min. insgesamt</p>`:''}
         <form id="search-form"  class="form-stack">
           <div class="two-fields">

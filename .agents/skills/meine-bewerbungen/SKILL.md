@@ -9,7 +9,7 @@ Bei einem lokalen Installationsauftrag folge der [Installation](../../../INSTALL
 
 ## Council-Suche
 
-Prüfe mit `node tools/native-draft.mjs council list` auf offene Council-Aufträge. Bearbeite sie zuerst nach dem [Council-Ablauf](references/council.md) mit getrennten Rollen für Firmenrecherche, Fachprofil, Transferprofil und Entscheidung. Du kannst bei einem angekündigten Auftrag mit `node tools/native-draft.mjs council wait` auf den nächsten Suchlauf warten. Council-Treffer öffnen ausschließlich die Originalanzeige für die manuelle Bewerbung.
+Prüfe mit `node tools/native-draft.mjs council list` auf offene Council-Aufträge. Bearbeite sie zuerst nach dem [Council-Ablauf](references/council.md) mit getrennten Rollen für Firmenrecherche, Jobbörsenrecherche, Fachprofil, Transferprofil und Entscheidung. Du kannst bei einem angekündigten Auftrag mit `node tools/native-draft.mjs council wait` auf den nächsten Suchlauf warten. Council-Treffer öffnen ausschließlich die Originalanzeige für die manuelle Bewerbung.
 
 ## Rechercheaufträge
 

@@ -5,12 +5,21 @@ export const preferencesSchema=z.object({
   start:z.union([z.literal(''),z.string().date()]),notice:z.string().trim().max(200),
   salary:optionalNumber(10000000),minimum:optionalNumber(10000000),hours:optionalNumber(100),
   occupation:z.string().trim().max(90).regex(/^[\p{L}\p{M} ()/\-]*$/u).optional(),
+  roleFocus:z.enum(['','engineering']).optional(),
   place:z.string().trim().max(160),workplace:z.enum(['','Hybrid','Remote','Vor Ort']),
   commuteStart:z.string().trim().max(160).optional(),
   commuteKm:optionalNumber(300).optional(),commuteMinutes:optionalNumber(360).optional(),
   commuteMode:z.enum(['','transit-bike','transit','bike','car']).optional(),
   commuteCarCompany:z.string().trim().max(120).optional(),commuteCarSite:z.string().trim().max(120).optional()
 }).strict();
+
+export function matchesRoleFocus(job,focus) {
+  if(focus!=='engineering') return true;
+  const title=job.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ');
+  if(/\b(?:elektroniker|elektriker|fahrzeugelektriker|kfzmechatroniker|kraftfahrzeugmechatroniker|automobilmechatroniker|mechatroniker|mechaniker|werkstattmitarbeiter)(?:in(?:nen)?)?\b|\b(?:automotive mechanic|automotive technician|auto mechanic|electrician|kf\s*z\s*mechatroniker|kf\s*z\s*mechaniker)\b/u.test(title)) return false;
+  const technician=/\b\p{L}*techniker(?:in(?:nen)?)?\b|\b(?:technician|installer|mechanic)\b/u.test(title);
+  return !technician||/ingenieur|\b(?:engineer|entwickler|developer)/u.test(title);
+}
 
 export function extractContacts(text) {
   const emails=[...new Set(text.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi)||[])];
@@ -47,6 +56,7 @@ export function preferenceAnswer(field,prefs={}) {
 
 export function checkPreferences(listings,prefs) {
   return listings.flatMap(job=>{
+    if(!matchesRoleFocus(job,prefs.roleFocus)) return [];
     const margin=[];
     const content=job.title+' '+job.description;
     // Only compare explicitly advertised annual EUR ranges. Hourly pay, forecasts and benefits are not comparable.

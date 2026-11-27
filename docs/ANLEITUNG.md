@@ -26,6 +26,8 @@ Prüfe Name und E-Mail und klicke auf **Suchprofil speichern**. Mehrere E-Mail-A
 
 Unter **Arbeitsweg** kannst du einen öffentlichen Startpunkt (Haltestellenname mit Ort oder PLZ), dein Verkehrsmittel und beide Pendelgrenzen eintragen. Kilometer gelten für jede Strecke. Minuten gelten für Hin- und Rückweg zusammen. Eine Auto-Ausnahme kann auf einen Arbeitgeber und einen Standort begrenzt werden.
 
+Beim **Zielprofil** kannst du die Suche aus deinen Berufsstationen ableiten lassen oder sie auf **Entwicklung und Testing auf Ingenieurniveau** eingrenzen. Der Council bewertet die Aufgaben der zwei jüngsten datierten Berufsstationen und berücksichtigt separat aufgeführte Skills als Ergänzung. Die erkannten Stationen stehen bei den Ergebnissen unter **Quellen und Lebenslaufbewertungen ansehen**.
+
 ![Suchprofil mit Verfügbarkeit, Gehalt und aus einem fiktiven PDF erkannten Kontaktdaten](../web/anleitung-bilder/suchprofil.png)
 
 ## Passende Stellen finden

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { webResults } from './discovery.mjs';
 import { codexResult } from './agent.mjs';
 import { workplaceAddress } from './commute.mjs';
+import { matchesRoleFocus } from './search-profile.mjs';
 
 export const munichArea = 'München, Garching, Ottobrunn, Taufkirchen, Unterhaching, Oberhaching, Neubiberg, Haar, Aschheim, Ismaning, Unterföhring, Unterschleißheim, Oberschleißheim, Feldkirchen, Kirchheim bei München, Putzbrunn, Grasbrunn, Brunnthal, Hohenbrunn, Sauerlach, Pullach, Grünwald, Planegg, Gräfelfing, Martinsried, Neuried, Germering, Gilching, Weßling, Oberpfaffenhofen, Starnberg, Gauting, Fürstenfeldbruck, Puchheim, Olching, Gröbenzell, Eichenau, Emmering, Dachau, Karlsfeld, Bergkirchen, Freising, Hallbergmoos, Neufahrn, Eching, Flughafen München, Erding, Poing, Markt Schwaben, Vaterstetten, Baldham, Parsdorf, Haimhausen, Wolfratshausen';
 
@@ -12,6 +13,8 @@ export function councilArea(place, surrounding) {
 
 const notes = z.array(z.string().trim().min(6).max(460)).min(1).max(5);
 const councilModel = 'gpt-6.1-sol';
+const recentRule='Grundlage sind die zwei jüngsten tatsächlichen Arbeitsstellen nach Zeitraum. Achte auf konkrete Aufgaben, Verantwortung, Werkzeuge und eingesetzte Kenntnisse. Separat aufgeführte Skills ergänzen die Belege aus diesen Stationen. Leite weder Zielberufe noch Empfehlungen aus älteren Stellen, Ausbildungsberufen oder einzelnen Stichwörtern ab.';
+const engineeringRule='Ziel sind Entwicklung, Testing, Validierung und technische Systemverantwortung auf Ingenieurniveau. Elektroniker, Kfz-Mechatroniker, Werkstatt-, Montage- und reine Servicetechnikerstellen sind ausgeschlossen. Beurteile die Tätigkeit anhand der Hauptaufgaben. Ein formaler Abschluss allein entscheidet nicht.';
 const boards = {
   'stepstone.de':'Stepstone','indeed.com':'Indeed','linkedin.com':'LinkedIn Jobs',
   'arbeitsagentur.de':'Bundesagentur für Arbeit','xing.com':'XING','meinestadt.de':'meinestadt.de'
@@ -47,12 +50,13 @@ function publicText(value) {
   return String(value).replace(/\s+/g,' ').trim();
 }
 
-export function councilTopics(topics, proposed, cvText) {
+export function councilTopics(topics, proposed, cvText,focus) {
   const cv=publicText(cvText).toLocaleLowerCase('de-DE');
   const supported=proposed.map(publicText).filter(term=>term.length>=3&&term.length<=70&&
     /^[\p{L}\p{N}][\p{L}\p{N} .+&()/\-]*$/u.test(term)&&
-    !/kontakt|entfernt|https?|bewerbung@/iu.test(term)&&cv.includes(term.toLocaleLowerCase('de-DE')));
-  return Array.from(new Map([...supported,...topics].map(term=>[term.toLocaleLowerCase('de-DE'),term])).values()).slice(0,14);
+    !/kontakt|entfernt|https?|bewerbung@/iu.test(term)&&cv.includes(term.toLocaleLowerCase('de-DE'))&&matchesRoleFocus({title:term},focus));
+  return Array.from(new Map((supported.length?supported:topics.filter(term=>matchesRoleFocus({title:term},focus)))
+    .map(term=>[term.toLocaleLowerCase('de-DE'),term])).values()).slice(0,14);
 }
 
 export function anonymizedCv(cv, profile, contacts) {
@@ -64,7 +68,7 @@ export function anonymizedCv(cv, profile, contacts) {
   return text;
 }
 
-export function validateCouncilResult(value, {local,cvText}) {
+export function validateCouncilResult(value, {local,cvText,focus}) {
   const result=councilResult.parse(value);
   const candidates=new Map(result.web.map(job=>[job.target,job]));
   for(const job of local) {
@@ -87,20 +91,21 @@ export function validateCouncilResult(value, {local,cvText}) {
   return { result, listings: [...candidates.values()].flatMap(job=>{
     const review=reviews.get(job.target);
     const percent=review.duties+review.skills+review.experience;
-    return review.recommendation && percent>=65 ? [{...job,council:{...review,percent}}] : [];
+    return review.recommendation && percent>=65 && matchesRoleFocus(job,focus) ? [{...job,council:{...review,percent}}] : [];
   }).sort((a,b)=>b.council.percent-a.council.percent) };
 }
 
 export async function generateCouncil(packet, progress, run=codexResult) {
-  const {topics,query,area,cvText,local}=packet;
+  const {topics,query,area,cvText,local,skills='',focus=''}=packet;
+  const roleRule=focus==='engineering'?' '+engineeringRule:'';
   const running=new Set(['core','transfer']);
   await progress([...running]);
   let saved=Promise.resolve();
   const profileSchema=z.object({notes,terms:z.array(z.string().trim().min(3).max(70)).max(8)}).strict();
   const review=async (key,role,instructions)=>{
     try {
-      return await run(role,instructions+' Extrahiere unter terms bis zu acht wörtliche Berufsbezeichnungen, Aufgaben und fachliche Kenntnisse aus dem Lebenslauf. Keine Namen von Personen, Einrichtungen oder Arbeitgebern, Adressen und Kontaktdaten.',
-        profileSchema,{cvText,query},'medium',{model:'gpt-6.1-terra'});
+      return await run(role,instructions+' '+recentRule+roleRule+' Extrahiere unter terms bis zu acht wörtliche Aufgaben und Fachbegriffe aus den zwei jüngsten Berufsstationen in cvText. Bevorzuge konkrete Tätigkeiten und beruflich eingesetzte Werkzeuge vor bloßen Stellenbezeichnungen. Keine Namen von Personen, Einrichtungen oder Arbeitgebern, Adressen und Kontaktdaten.',
+        profileSchema,{cvText,skills,query},'medium',{model:'gpt-6.1-terra'});
     }
     finally {
       running.delete(key);
@@ -117,11 +122,11 @@ export async function generateCouncil(packet, progress, run=codexResult) {
     throw new Error('Codex konnte die Lebenslaufbewertungen nicht abschließen. Prüfe die KI-Verbindung und starte die Suche erneut.');
   const [core,transfer]=profile.map(result=>result.value);
   const reviewers={core:core.notes,transfer:transfer.notes};
-  const keywords=councilTopics(topics,[...core.terms,...transfer.terms],cvText);
+  const keywords=councilTopics(topics,[...core.terms,...transfer.terms],cvText,focus);
   const browsing=councilResult.pick({web:true,checked:true,webNote:true}).extend({web:webResults.max(8)});
   const rules=' Verwende passende deutsche und englische Berufsbezeichnungen. Prüfe sichtbare Aufgaben, Ort und ob die Anzeige noch offen ist. Gib in location die vollständige Arbeitsadresse (Straße Hausnummer, PLZ Ort) an, wenn die Anzeige oder eine offizielle Standortseite sie eindeutig genau dieser Stelle zuordnet. Recherchiere fehlende Arbeitsadressen gezielt. Wenn sie unklar bleiben, gib nur den belegten Ort an. Markiere nur ausdrücklich vollständig ortsunabhängige Stellen als Remote. Gib bis zu acht belegte Einzelanzeigen mit den wichtigsten Aufgaben zurück. checked enthält nur tatsächlich gelesene öffentliche HTTPS-Seiten. Melde gesperrte Quellen unter webNote. Keine Anmeldung, Zugangssperren oder Portalaktionen.';
   const find=async(key,role,instructions)=>{
-    try { return await run(role,instructions+rules,browsing,{topics:keywords,query,area},'medium',{web:true,model:councilModel}); }
+    try { return await run(role,instructions+rules+roleRule,browsing,{topics:keywords,query,area},'medium',{web:true,model:councilModel}); }
     finally {
       running.delete(key);
       const active=[...running];
@@ -141,7 +146,7 @@ export async function generateCouncil(packet, progress, run=codexResult) {
   if(!company&&!board&&!local.length) throw new Error('Codex konnte keine öffentlichen Stellenquellen prüfen. Starte die Suche erneut.');
   const available=[board,company].filter(Boolean);
   const search={
-    web:[...new Map(available.flatMap(result=>result.web).map(job=>[job.target,job])).values()],
+    web:[...new Map(available.flatMap(result=>result.web).filter(job=>matchesRoleFocus(job,focus)).map(job=>[job.target,job])).values()],
     checked:[...new Set(available.flatMap(result=>result.checked.slice(0,20)))],
     webNote:[
       !company&&'Firmenrecherche ohne verifizierbare Webquellen.',
@@ -154,8 +159,8 @@ export async function generateCouncil(packet, progress, run=codexResult) {
   const batches=[];
   for(let offset=0;offset<candidates.length;offset+=12) batches.push(candidates.slice(offset,offset+12));
   const ratings=await Promise.all(batches.map(batch=>run('Stellen-Council',
-    'Bewerte jede Anzeige einzeln im Suchgebiet. Skala: duties 0–50 für Hauptaufgaben, skills 0–30 für Kenntnisse, experience 0–20 für Erfahrungsniveau. Empfehlung nur bei belegter Passung. Fehlender Abschluss und Erfahrungsjahre allein sind kein Ausschluss. Begründe Treffer und Lücken. Für jede Empfehlung gib mindestens ein evidence-Paar mit wörtlichen Auszügen aus cvText und description an. Verwende dieselben target-URLs. Bewerte auch abgelehnte Anzeigen. Keine persönlichen Daten in der Ausgabe und keine Bewerbungsaktionen.',
-    councilResult.pick({decisions:true}),{cvText,query,area,reviewers,candidates:batch},'medium',{model:councilModel})));
+    'Bewerte jede Anzeige einzeln im Suchgebiet. '+recentRule+roleRule+' Skala: duties 0–50 für Hauptaufgaben, skills 0–30 für Kenntnisse, experience 0–20 für Erfahrungsniveau. Empfehlung nur bei belegter Übereinstimmung der Hauptaufgaben. Fachwörter, ein Werkzeug oder eine Branchenbezeichnung allein reichen nicht. Fehlender Abschluss und Erfahrungsjahre allein sind kein Ausschluss. Begründe Treffer und Lücken. Für jede Empfehlung gib mindestens ein evidence-Paar mit wörtlichen Auszügen aus cvText und description an. Verwende dieselben target-URLs. Bewerte auch abgelehnte Anzeigen. Keine persönlichen Daten in der Ausgabe und keine Bewerbungsaktionen.',
+    councilResult.pick({decisions:true}),{cvText,skills,query,area,reviewers,candidates:batch},'medium',{model:councilModel})));
   const decisions=ratings.flatMap(result=>result.decisions);
   return validateCouncilResult({...search,reviewers,decisions},packet).result;
 }

@@ -614,14 +614,19 @@ test('Council starts Codex directly from the search button',async()=>{
   const complete=new Promise(resolve=>{finish=resolve;});
   const env=await setup('success','live',{runCouncil:async(packet,progress)=>{
     assert.match(packet.cvText,/Prüfstände/);
+    assert.match(packet.cvText,/Messreihen/);
+    assert.doesNotMatch(packet.cvText,/Kfz-Mechatroniker|Ölwechsel/);
+    assert.match(packet.skills,/LabVIEW/);
     assert.doesNotMatch(JSON.stringify(packet),/Musterbahnhof|commuteStart|commuteKm/);
     await progress(['core','transfer']);
     await complete;
     const job={target:'https://example.org/jobs/pruefstaende',employer:'Fiktives Labor',title:'Testingenieur',location:'München',portal:'Firmenwebsite',
       description:'Prüfstände für Testsysteme entwickeln und in Betrieb nehmen sowie Messreihen dokumentieren.'};
-    return {web:[job],checked:[job.target],webNote:'',reviewers:{core:['Prüfstände sind belegt.'],transfer:['Testpraxis ist belegt.']},
-      decisions:[{target:job.target,duties:47,skills:24,experience:16,recommendation:true,reasons:['Entwicklung von Prüfständen ist belegt.'],gaps:[],
-        evidence:[{cv:'Prüfstände für Testsysteme',advert:'Prüfstände für Testsysteme entwickeln'}]}]};
+    const jobs=[job,{...job,title:'Elektroniker für Prüfsysteme',target:'https://example.org/jobs/elektroniker'},
+      {...job,title:'Kfz-Mechatroniker im Versuch',target:'https://example.org/jobs/kfz'}];
+    return {web:jobs,checked:[job.target],webNote:'',reviewers:{core:['Prüfstände sind belegt.'],transfer:['Testpraxis ist belegt.']},
+      decisions:jobs.map(({target})=>({target,duties:47,skills:24,experience:16,recommendation:true,reasons:['Entwicklung von Prüfständen ist belegt.'],gaps:[],
+        evidence:[{cv:'Prüfstände für Testsysteme',advert:'Prüfstände für Testsysteme entwickeln'}]}))};
   }});
   const browser=await chromium.launch();
   const original=globalThis.fetch;
@@ -630,13 +635,14 @@ test('Council starts Codex directly from the search button',async()=>{
     throw new Error('Fixture blocks all public feed requests.');
   };
   try {
-    const cv=await makePdf('Lebenslauf','Mira Beispiel\nmira.beispiel@example.invalid\nIch entwickle Prüfstände für Testsysteme.');
+    const cv=await makePdf('Lebenslauf','Mira Beispiel\nmira.beispiel@example.invalid\nBERUFSERFAHRUNG\nSystementwicklerin 01/2025 - heute\nIch entwickle Prüfstände für Testsysteme.\nVersuchsingenieurin 01/2023 - 12/2024\nMessreihen und Sensorik.\nKfz-Mechatroniker 01/2021 - 12/2022\nÖlwechsel und Reparaturen.\nSKILLS\nLabVIEW');
     await env.request('/documents',{kind:'cv',name:'beispiel.pdf',base64:cv.toString('base64')});
     await saveSearchProfile(env);
     await env.request('/provider',{provider:'codex'});
     const page=await browser.newPage();
     await page.goto(env.base+'/#stellen');
     await page.getByRole('button',{name:'Suchprofil bearbeiten'}).click();
+    await page.getByLabel('Zielprofil').selectOption('engineering');
     await page.getByLabel('Öffentlicher Startpunkt').fill('Musterbahnhof München');
     await page.getByLabel('Verkehrsmittel').selectOption('transit-bike');
     await page.getByLabel('Max. Kilometer pro Strecke').fill('20');
@@ -652,6 +658,10 @@ test('Council starts Codex directly from the search button',async()=>{
     assert.equal(await page.getByText('Für diesen Suchlauf gibt es keine Empfehlung.').count(),1);
     assert.equal(await page.getByText(/1 ohne prüfbaren Arbeitsweg/).count(),1);
     assert.equal(await page.getByText(/Arbeitsweg offen.*Arbeitsadresse/).isVisible(),true);
+    assert.equal(await page.getByText(/Elektroniker für Prüfsysteme|Kfz-Mechatroniker im Versuch/).count(),0);
+    await page.getByText('Quellen und Lebenslaufbewertungen ansehen').click();
+    assert.equal(await page.getByText('Systementwicklerin 01/2025 - heute').isVisible(),true);
+    assert.equal(await page.getByText('Versuchsingenieurin 01/2023 - 12/2024').isVisible(),true);
     const retry=page.waitForResponse(r=>r.url().endsWith('/api/council'));
     await page.getByRole('button',{name:'Council-Suche starten'}).click();
     assert.notEqual((await (await retry).json()).id,firstId);

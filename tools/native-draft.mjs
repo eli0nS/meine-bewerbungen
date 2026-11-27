@@ -42,10 +42,10 @@ try {
   } else if(command==='list') {
     console.log(JSON.stringify(await pendingRequests(folder)));
   } else if(council&&command==='research') {
-    const {topics,query,area,cvText}=await readNativeRequest(folder,id||'');
+    const {topics,query,area,cvText,focus}=await readNativeRequest(folder,id||'');
     const terms=roles[0]==='--with-terms'?await readJsonInput():[];
     if(!Array.isArray(terms)||terms.length>16||terms.some(term=>typeof term!=='string')) throw new Error('Erwartet werden bis zu 16 Fachbegriffe.');
-    console.log(JSON.stringify({topics:councilTopics(topics,terms,cvText),query,area}));
+    console.log(JSON.stringify({topics:councilTopics(topics,terms,cvText,focus),query,area,...(focus?{focus}:{})}));
   } else if(council&&command==='progress') {
     if(roles.some(role=>!['research','boards','core','transfer','council'].includes(role))) throw new Error('Unbekannte Rolle.');
     await updateNativeProgress(folder,id||'', [...new Set(roles)]);
