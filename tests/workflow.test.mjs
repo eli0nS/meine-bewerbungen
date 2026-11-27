@@ -8,12 +8,13 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import AxeBuilder from '@axe-core/playwright';
+import { z } from 'zod';
 import { createApp } from '../server/app.mjs';
 import { Store } from '../server/store.mjs';
 import { findJobMatches, matchListings, parseJobLink } from '../server/search.mjs';
 import { generateCouncil } from '../server/council.mjs';
 import { makePdf } from '../server/documents.mjs';
-import { assertDraftEvidence, generateDraft } from '../server/agent.mjs';
+import { assertDraftEvidence, codexResult, generateDraft } from '../server/agent.mjs';
 
 const exampleDraft={
   fit:'Baut Testsysteme.',gaps:'Keine weiteren Belege.',suitable:true,
@@ -285,23 +286,20 @@ test('Native Claude Code handoff searches, checks the PDF, imports a verified dr
     const page=await browser.newPage();
     await page.goto(env.base);
     await page.getByRole('navigation').getByRole('button',{name:'Bewerbungen',exact:true}).click();
-    await page.getByLabel('Ort oder Remote (optional)').fill('München');
-    await page.getByLabel('Rolle oder Stichwörter (optional)').fill('Testing');
-    await page.getByText('Weitere Firmenportale einbeziehen',{exact:true}).click();
-    await page.getByLabel('Greenhouse-Firmenlinks').fill('https://job-boards.greenhouse.io/fixture');
-    await page.getByText('Schnellsuche und Bewerbungsentwürfe',{exact:true}).click();
-    await page.getByRole('button',{name:/Stellen nach Lebenslauf suchen/}).click();
-    await page.getByRole('button',{name:/Bewerbung vorbereiten/}).click();
-    await page.getByRole('dialog').getByRole('checkbox').check();
-    await page.getByRole('button',{name:/Auftrag für Claude Code erstellen/}).click();
-    await page.getByText('Warte auf Claude Code …',{exact:true}).waitFor();
+    const handoff=await env.request('/native',{source:listing.source,consent:true});
+    assert.equal(handoff.status,200,JSON.stringify(handoff.body));
     const [{id}]=JSON.parse(await nativeCommand(env,['list']));
+    assert.equal(id,handoff.body.id);
     assert.equal((await env.request(`/native/${id}`,{},'GET')).body.status,'waiting');
     const packet=JSON.parse(await nativeCommand(env,['read',id]));
     assert.match(packet.context.cvText,/Testsysteme/);
     assert.ok(packet.schema.properties.audit);
     await assert.rejects(nativeCommand(env,['read','../atelier.sqlite']));
     await nativeCommand(env,['complete',id],JSON.stringify({draft,audit}));
+    const prepared=await env.request('/prepare',{source:listing.source,consent:true,nativeId:id});
+    assert.equal(prepared.status,200,JSON.stringify(prepared.body));
+    await page.goto(env.base+'/#stellen');
+    await page.reload();
     await page.getByRole('button',{name:/Prüfen & freigeben/}).waitFor();
     const [job]=env.runtime.store.read().jobs;
     assert.equal(job.status,'prepared');
@@ -323,11 +321,17 @@ test('Codex writes and verifies the letter in separate local client calls',async
   try {
     const cli=join(dir,'model.mjs');
     const log=join(dir,'calls.log');
-    await writeFile(cli,`import {writeFile,appendFile} from 'node:fs/promises';
+    await writeFile(cli,`import {writeFile,appendFile,readFile} from 'node:fs/promises';
       const args=process.argv.slice(2);
       if(args[0]==='login'){console.log('Logged in using ChatGPT');process.exit(0);}
       const chunks=[];for await(const chunk of process.stdin) chunks.push(chunk);
       const input=Buffer.concat(chunks).toString();
+      if(input.startsWith('ROLLE: Quellenprüfung')) {
+        const schema=JSON.parse(await readFile(args[args.indexOf('--output-schema')+1],'utf8'));
+        if(schema.properties.url.format||!args.includes('web_search="live"')||!input.includes('öffentliche Websuche zum Lesen'))process.exit(5);
+        await writeFile(args[args.indexOf('--output-last-message')+1],JSON.stringify({url:input.includes('invalid-fixture')?'keine-url':'https://example.org/stellen'}));
+        process.exit(0);
+      }
       const reviewer=input.startsWith('ROLLE: Lebenslauf-Faktenprüfung');
       if(args[args.indexOf('--model')+1]!=='gpt-6.2-sol'||!args.includes('model_reasoning_effort="medium"'))process.exit(4);
       if(!args.includes('shell_tool')||!args.includes('mcp_servers={}'))process.exit(3);
@@ -340,6 +344,10 @@ test('Codex writes and verifies the letter in separate local client calls',async
     assert.equal(reviewStarted,true);
     assert.equal(result.audit.accepted,true);
     assert.equal(await readFile(log,'utf8'),'draft\naudit\n');
+    const schema=z.object({url:z.string().url()}).strict();
+    const inspect=marker=>codexResult('Quellenprüfung','Nur öffentliche Anzeigen öffnen.',schema,{marker},'medium',{web:true,model:'gpt-6.1-sol'});
+    assert.deepEqual(await inspect('valid'),{url:'https://example.org/stellen'});
+    await assert.rejects(inspect('invalid-fixture'));
   } finally {
     if(old===undefined) delete process.env.ATELIER_CODEX_COMMAND; else process.env.ATELIER_CODEX_COMMAND=old;
     await rm(dir,{recursive:true,force:true});
@@ -508,16 +516,23 @@ test('Council hides candidates until separate reviews are complete and only offe
     throw new Error('Fixture blocks all public feed requests.');
   };
   try {
-    const cv=await makePdf('Lebenslauf','Mira Beispiel\nmira.beispiel@example.invalid\nIch entwickle Testsysteme und plane Messreihen.');
+    const cv=await makePdf('Lebenslauf','Mira Beispiel\nmira.beispiel@example.invalid\nIch arbeite in der Orthopädieschuhtechnik und fertige individuelle Schuhleisten.');
     await env.request('/documents',{kind:'cv',name:'beispiel.pdf',base64:cv.toString('base64')});
     await saveSearchProfile(env);
     const page=await browser.newPage();
     await page.goto(env.base+'/#stellen');
+    assert.equal(await page.locator('[name=boards],input[type=url],#web-research').count(),0);
+    assert.equal(await page.getByLabel('Rolle oder Stichwörter (optional)').inputValue(),'');
     const start=page.waitForResponse(r=>r.url().endsWith('/api/council'));
     await page.getByRole('button',{name:'Council-Suche starten'}).click();
-    const {id}=await (await start).json();
+    const response=await start;
+    assert.deepEqual(response.request().postDataJSON(),{query:'',place:'München',surrounding:true});
+    const {id}=await response.json();
     const search=JSON.parse(await nativeCommand(env,['council','research',id]));
     assert.match(search.area,/Garching/);
+    assert.deepEqual(search.topics,[]);
+    const enriched=JSON.parse(await nativeCommand(env,['council','research',id,'--with-terms'],JSON.stringify(['Orthopädieschuhtechnik','Nicht belegter Begriff','mira.beispiel@example.invalid'])));
+    assert.deepEqual(enriched.topics,['Orthopädieschuhtechnik']);
     assert.doesNotMatch(JSON.stringify(search),/Mira|example\.invalid/);
     const packet=JSON.parse(await nativeCommand(env,['council','read',id]));
     assert.doesNotMatch(packet.cvText,/Mira|example\.invalid/);
@@ -526,30 +541,31 @@ test('Council hides candidates until separate reviews are complete and only offe
     await page.getByText('Lebenslauf · Fachprofil · Lebenslauf · Transferprofil',{exact:true}).waitFor();
     assert.equal(await page.getByText('Stellen mit Council-Empfehlung',{exact:true}).count(),0);
 
-    const job={employer:'Fiktives Labor',title:'Test Engineer',location:'Garching',target:'https://example.org/jobs/test',
-      description:'Entwicklung von Testsystemen und Planung von Messreihen für den fiktiven Prüfstand.',portal:'Firmenwebsite'};
+    const job={employer:'Fiktives Labor',title:'Orthopädieschuhtechniker',location:'Garching',target:'https://example.org/jobs/test',
+      description:'Fertigung individueller Schuhleisten und Anpassung orthopädischer Schuhe für die Kundschaft.',portal:'Firmenwebsite'};
     const outside={...job,location:'Münchenbernsdorf',target:'https://example.org/jobs/ausserhalb'};
-    const review={duties:43,skills:24,experience:16,recommendation:true,reasons:['Entwicklung und Messreihen sind im Lebenslauf belegt.'],
-      gaps:['Keine Erfahrung mit dem firmenspezifischen Werkzeug belegt.'],evidence:[{cv:'entwickle Testsysteme',advert:'Entwicklung von Testsystemen'}]};
+    const review={duties:43,skills:24,experience:16,recommendation:true,reasons:['Die Fertigung von Schuhleisten ist im Lebenslauf belegt.'],
+      gaps:['Keine Erfahrung mit dem firmenspezifischen Werkzeug belegt.'],evidence:[{cv:'fertige individuelle Schuhleisten',advert:'Fertigung individueller Schuhleisten'}]};
     const phases=[];
     const result=await generateCouncil(packet,async roles=>{phases.push(roles);},async (role,instructions,schema,data,effort,options)=>{
       switch(role){
         case 'Firmenrecherche':
           assert.equal(options.web,true);
+          assert.deepEqual(data.topics,['Orthopädieschuhtechnik','Schuhleisten']);
           assert.doesNotMatch(JSON.stringify(data),/Mira|example\.invalid|cvText/);
           return {web:[job,outside],checked:['https://example.org/jobs/test'],webNote:''};
         case 'CV-Fachprofil':
         case 'CV-Transferprofil':
-          assert.ok(data.cvText.includes('entwickle Testsysteme'));
+          assert.ok(data.cvText.includes('fertige individuelle Schuhleisten'));
           assert.ok(!data.reviewers);
-          return {notes:['Entwicklung von Testsystemen dokumentiert.']};
+          return {notes:['Fertigung von Schuhleisten dokumentiert.'],terms:['Orthopädieschuhtechnik','Schuhleisten','Unbelegt']};
         case 'Stellen-Council':
           assert.equal(data.candidates.length,2);
           return {decisions:[{...review,target:job.target},{...review,target:outside.target}]};
       }
     });
-    assert.deepEqual(phases[0],['research']);
-    assert.deepEqual(phases[1],['core','transfer']);
+    assert.deepEqual(phases[0],['core','transfer']);
+    assert.deepEqual(phases.at(-2),['research']);
     assert.deepEqual(phases.at(-1),['council']);
     const invalid={...result,decisions:result.decisions.slice(0,1)};
     await assert.rejects(nativeCommand(env,['council','complete',id],JSON.stringify(invalid)));

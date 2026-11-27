@@ -4,7 +4,7 @@ import { setTimeout } from 'node:timers/promises';
 import { completeNativeRequest, pendingRequests, readNativeRequest, updateNativeProgress } from '../server/native-queue.mjs';
 import { handoffSchema } from '../server/agent.mjs';
 import { webResults } from '../server/discovery.mjs';
-import { validateCouncilResult } from '../server/council.mjs';
+import { councilTopics, validateCouncilResult } from '../server/council.mjs';
 import { appIsRunning, browserAddress } from './browser-start.mjs';
 
 const data=resolve(process.env.ATELIER_DATA_DIR||join(homedir(),'.bewerbungsatelier'));
@@ -14,6 +14,17 @@ const council=args[0]==='council';
 if(research||council) args.shift();
 const folder=join(data,'live',council?'council-inbox':research?'research-inbox':'native-inbox');
 const [command,id,...roles]=args;
+
+async function readJsonInput() {
+  const chunks=[];
+  let size=0;
+  for await(const chunk of process.stdin) {
+    size+=chunk.length;
+    if(size>128000) throw new Error('Die Eingabe ist zu groß.');
+    chunks.push(chunk);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+}
 
 try {
   if(command==='status') {
@@ -31,22 +42,17 @@ try {
   } else if(command==='list') {
     console.log(JSON.stringify(await pendingRequests(folder)));
   } else if(council&&command==='research') {
-    const {topics,query,area}=await readNativeRequest(folder,id||'');
-    console.log(JSON.stringify({topics,query,area}));
+    const {topics,query,area,cvText}=await readNativeRequest(folder,id||'');
+    const terms=roles[0]==='--with-terms'?await readJsonInput():[];
+    if(!Array.isArray(terms)||terms.length>16||terms.some(term=>typeof term!=='string')) throw new Error('Erwartet werden bis zu 16 Fachbegriffe.');
+    console.log(JSON.stringify({topics:councilTopics(topics,terms,cvText),query,area}));
   } else if(council&&command==='progress') {
     if(roles.some(role=>!['research','core','transfer','council'].includes(role))) throw new Error('Unbekannte Rolle.');
     await updateNativeProgress(folder,id||'', [...new Set(roles)]);
   } else if(command==='read') {
     console.log(JSON.stringify(await readNativeRequest(folder,id||'')));
   } else if(command==='complete') {
-    const chunks=[];
-    let size=0;
-    for await(const chunk of process.stdin) {
-      size+=chunk.length;
-      if(size>128000) throw new Error('Das Ergebnis ist zu groß.');
-      chunks.push(chunk);
-    }
-    const raw=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    const raw=await readJsonInput();
     const result=council?validateCouncilResult(raw,await readNativeRequest(folder,id||'')).result:(research?webResults:handoffSchema).parse(raw);
     await completeNativeRequest(folder,id||'',result);
     console.log(council?'Council-Ergebnis an die App übergeben.':research?'Suchergebnisse zur lokalen Prüfung übergeben.':'Entwurf übergeben. Prüfung und Versandentscheidung erfolgen in der Browser-App.');

@@ -6,7 +6,7 @@ Finde Stellen, die zu deinem Lebenslauf passen. Lies zu jedem Vorschlag, welche 
 
 ## Im Chat starten
 
-Teile den **[Installationslink](INSTALL.md)** mit einem lokalen Codex- oder Claude-Code-Chat und schreibe „Installiere diese App und öffne sie im Browser.“ Der Chat klont das Projekt und führt das Setup aus. Die vier Rollen sind enthalten. Nach dem PDF-Upload bestätigst du dein Suchprofil und die erkannten Kontaktdaten. Die persönliche Anmeldung und Zugriffsfreigaben erfolgen bei Bedarf im jeweiligen Client.
+Teile den **[Installationslink](INSTALL.md)** mit einem lokalen Codex- oder Claude-Code-Chat und schreibe „Installiere diese App und öffne sie im Browser.“ Der Chat klont das Projekt und führt das Setup aus. Die Rollen für Recherche, Lebenslaufbewertung und Council sind enthalten. Nach dem PDF-Upload bestätigst du dein Suchprofil und die erkannten Kontaktdaten. Die persönliche Anmeldung und Zugriffsfreigaben erfolgen bei Bedarf im jeweiligen Client.
 
 **[Bebilderte Anleitung öffnen](docs/ANLEITUNG.md)** · [Arbeitsweise und Datenschutz](docs/WORKFLOW.md)
 
@@ -14,20 +14,22 @@ Teile den **[Installationslink](INSTALL.md)** mit einem lokalen Codex- oder Clau
 
 ## Council-Suche und manuelle Bewerbung
 
-Die Council-Suche prüft öffentliche Stellen in München und im gewählten Umland. Sie kombiniert direkte Firmenquellen mit einer Webrecherche auf weiteren Karriereseiten. Zwei Agenten analysieren den Lebenslauf getrennt. Der Council bewertet anschließend Aufgaben, Kenntnisse und Erfahrung und empfiehlt belegte Treffer ab 65 %. Das Dashboard zeigt währenddessen die arbeitenden Rollen. Die Bewerbung erfolgt über die Originalanzeige beim Arbeitgeber.
+Die Council-Suche prüft öffentliche Stellen in München und im gewählten Umland. Zwei Agenten leiten getrennt Fachbegriffe aus dem Lebenslauf ab. Damit entdeckt die Webrecherche selbstständig passende Arbeitgeber und durchsucht deren Karriereseiten. Direkte Firmenquellen ergänzen die Recherche. Der Council bewertet anschließend Aufgaben, Kenntnisse und Erfahrung und empfiehlt belegte Treffer ab 65 %. Das Dashboard zeigt währenddessen die arbeitenden Rollen. Die Bewerbung erfolgt über die Originalanzeige beim Arbeitgeber.
 
 ## Von der Suche zur Bewerbung
 
-1. **Lebenslauf hinzufügen.** Die PDF bleibt im privaten Datenordner des Betriebssystemkontos. Der Abgleich verwendet ausschließlich den Lebenslauf der jeweiligen Person. Ort und Stichwörter können die Suche einschränken.
-2. **Stellen finden.** Die App durchsucht Firmenportale und Stellenbörsen. BMW, MAN, SAP, Airbus, Bosch, ZF und Schaeffler sind direkte Quellen. Der Projektchat recherchiert zusätzlich passende Arbeitgeber und Zulieferer für den individuellen Lebenslauf. Er erhält Fachgebiete oder passende öffentliche Stellentitel und den Suchort. Die Reichweite hängt von öffentlich zugänglichen Anzeigen und den Webwerkzeugen des Clients ab.
-3. **Entwurf lesen.** Der Schreibagent verknüpft Aufgaben der Anzeige mit belegten Erfahrungen. Ein früheres Anschreiben kann den Stil vorgeben. Ein zweiter Agent prüft die Aussagen. Für diese beiden Schritte verarbeitet der gewählte Anbieter die freigegebenen Texte.
-4. **Über den Versand entscheiden.** Unterstützt werden Greenhouse sowie eindeutig zuordenbare Formulare von Personio, JOIN, Lever und Teamtailor. Du prüfst Antworten, Anschreiben und Anlagen und gibst diese Fassung frei. Neue Fragen verlangen eine neue Freigabe. Bei JOIN kannst du dich im geöffneten Versandbrowser anmelden. Bei anderen Portalen erhältst du den Entwurf und öffnest die Originalanzeige für die persönliche Einreichung.
+1. **Lebenslauf hinzufügen.** Die PDF bleibt im privaten Datenordner des Betriebssystemkontos. Ort und Stichwörter können die Suche einschränken.
+2. **Council-Suche starten.** Die Agenten leiten Berufe und Fachbegriffe aus dem Lebenslauf ab, finden Arbeitgeber in der Region und prüfen offene Anzeigen. Die Reichweite hängt von öffentlich zugänglichen Stellen und den Webwerkzeugen des Clients ab.
+3. **Empfehlungen lesen.** Die App zeigt die belegte Passung und offene Anforderungen. **Originalanzeige öffnen** führt zur manuellen Bewerbung.
+4. **Vorhandene Entwürfe prüfen.** Unter **Meine Bewerbungen** bleiben die bereits angelegten Entwürfe mit Anschreiben, Antworten und Unterlagen verfügbar. Der Beispielmodus zeigt außerdem die Formularfreigabe im lokalen Testportal.
 
 ## Modellwahl und Kontingent
 
 | Rolle | Codex | Claude Code | Einsatz |
 | --- | --- | --- | --- |
-| Recherche | GPT-6 Luna · hoch | Haiku · hoch | Öffentliche Webrecherche im Projektchat. Der normale Quellenabruf und der Lebenslaufabgleich laufen lokal ohne Modell. |
+| Council-Recherche | GPT-6.1 Sol · mittel | Haiku · hoch | Arbeitgeber ermitteln und öffentliche Anzeigen prüfen. |
+| Zwei Lebenslaufbewertungen | GPT-6.1 Terra · mittel | Sonnet · mittel | Aufgaben, Kenntnisse und Transfermöglichkeiten getrennt auswerten. |
+| Council-Entscheidung | GPT-6.1 Sol · mittel | Sonnet · mittel | Passung jeder Anzeige begründen. |
 | Anschreiben | GPT-6.2 Sol · mittel | Haiku · hoch | Ein Entwurf für eine ausgewählte Stelle mit Belegstellen. |
 | Faktenprüfung | GPT-6.2 Sol · mittel | Sonnet · mittel | Eigener Durchgang für Qualifikationen, Zeiträume und Formularantworten. |
 | Portal | GPT-6 Luna · hoch | Haiku · hoch | Nur bei Erläuterungen im Chat. Das freigegebene Formular füllt die App ohne Modell aus. |

@@ -274,8 +274,9 @@ export function createApp({ dataDir, mode='demo', headless=mode==='demo', fixtur
   });
   app.post('/api/council',async(req,res)=>{
     if(mode!=='live') throw fail('Die Council-Suche läuft im eigenen Arbeitsbereich.');
-    const {query,place,boards,surrounding}=z.object({query:z.string().max(300),place:z.string().max(160),
-      boards:z.array(z.string().max(2400)).max(5),surrounding:z.boolean()}).strict().parse(req.body);
+    // Older open tabs can still send a boards field. The Council chooses its sources itself.
+    const {query,place,surrounding}=z.object({query:z.string().max(300).default(''),place:z.string().max(160).default(''),
+      surrounding:z.boolean().default(true)}).parse(req.body);
     const cv=newestDocument('cv');
     const prefs=savedPreferences(cv);
     const document=store.document(cv.id);
@@ -283,15 +284,14 @@ export function createApp({ dataDir, mode='demo', headless=mode==='demo', fixtur
     if(!cvText) throw fail('Die Suche braucht einen Lebenslauf mit auswählbarem Text.');
     const topics=searchTopics(cvText);
     if(prefs.occupation&&!topics.includes(prefs.occupation)) topics.unshift(prefs.occupation);
-    if(!topics.length&&!query.trim()) throw fail('Für die Websuche brauchst du eine Berufsbezeichnung oder ein fachliches Stichwort.');
     const state=store.read();
     const masked=anonymizedCv(cvText,state.profile,extractContacts(await pdfText(document,true)));
     const area=councilArea(place.trim()||prefs.place||'München',surrounding);
     const prefsHash=digest(prefs);
-    const hash=digest([cv.id,prefsHash,query,area,boards]);
+    const hash=digest([cv.id,prefsHash,query,area]);
     const existing=state.jobs.map(job=>job.target);
     let feeds;
-    try { feeds=await findJobMatches({cvText,query,place:area,boards,existing,preferences:prefs}); }
+    try { feeds=await findJobMatches({cvText,query,place:area,existing,preferences:prefs}); }
     catch(error) { feeds={listings:[],sources:null,sourceError:error.message}; }
     if(newestDocument('cv')?.id!==cv.id || digest(savedPreferences(cv))!==prefsHash)
       throw fail('Lebenslauf oder Suchprofil wurde verändert. Starte die Suche erneut.');

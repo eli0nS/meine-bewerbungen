@@ -136,7 +136,10 @@ export async function codexResult(role,instructions,validation,data,effort,{web=
   const [bin,...args]=codexCommand();
   const work=await mkdtemp(join(tmpdir(),'bewerbung-entwurf-'));
   const output=join(work,'result.json');
-  const schema=z.toJSONSchema(validation);
+  const schema=z.toJSONSchema(validation,{override:({jsonSchema})=>{
+    // Codex's strict output schema rejects `uri`. Zod still validates URLs after the model returns.
+    if(jsonSchema.format==='uri') delete jsonSchema.format;
+  }});
   try {
     const schemaPath=join(work,'schema.json');
     await writeFile(schemaPath,JSON.stringify(schema));

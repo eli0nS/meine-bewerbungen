@@ -28,19 +28,11 @@ Prüfe Name und E-Mail und klicke auf **Suchprofil speichern**. Mehrere E-Mail-A
 
 ## Passende Stellen finden
 
-Unter **Bewerbungen** startet **Council-Suche starten** die Suche für München und das ausgewählte Umland. Die App ruft ihre eingerichteten Firmenportale und Jobbörsen ab. Der Rechercheagent sucht weitere direkte Karriereseiten in der Region. Stepstone und Indeed liefern bei öffentlich zugänglichen Anzeigen zusätzliche Hinweise. An deinen Portalkonten meldest du dich direkt im Browser an.
+Unter **Bewerbungen** startet **Council-Suche starten** die Suche. München und das Umland sind vorausgewählt. Du kannst den Ort ändern oder den Fokus über Stichwörter eingrenzen. Zwei Agenten leiten aus deinem Lebenslauf unabhängig passende Berufsbilder und Fachbegriffe ab. Der Rechercheagent findet dazu selbst öffentliche Stellen bei passenden Unternehmen und prüft deren Karriereseiten. Jobbörsen ergänzen die Recherche.
 
-Mit einer aktiven Codex-Anmeldung startet die App die Agenten selbst. In Claude Code öffnest du den Projektchat mit `/meine-bewerbungen`. Die Aktivitätsanzeige nennt die gerade arbeitenden Rollen. Zwei Agenten bewerten den Lebenslauf getrennt. Der Council vergibt für jede Anzeige bis zu 50 Punkte für Aufgaben, 30 für Kenntnisse und 20 für Erfahrung. Bei einer Empfehlung ab 65 Punkten erscheint die Stelle mit Begründung, Belegen und offenen Anforderungen. Über **Originalanzeige öffnen** bewirbst du dich selbst.
+Mit einer aktiven Codex-Anmeldung startet die App die Agenten selbst. In Claude Code öffnest du den Projektchat mit `/meine-bewerbungen`. Die Aktivitätsanzeige nennt die gerade arbeitenden Rollen. Der Council vergibt für jede Anzeige bis zu 50 Punkte für Aufgaben, 30 für Kenntnisse und 20 für Erfahrung. Bei einer Empfehlung ab 65 Punkten erscheint die Stelle mit Begründung, Belegen und offenen Anforderungen. Über **Originalanzeige öffnen** bewirbst du dich selbst.
 
-Unter **Schnellsuche und Bewerbungsentwürfe** findest du weiterhin die Suche über direkt eingerichtete öffentliche Quellen. Dazu gehören beispielsweise BMW Group, MAN, SAP, Airbus, Bosch, ZF und Schaeffler. Über **Ich habe schon eine Stellenanzeige** kannst du eine öffentliche Einzelanzeige bei Greenhouse, Personio, JOIN, Lever oder Teamtailor prüfen.
-
-![Suchansicht nach dem Hinterlegen des Lebenslaufs mit Ortsfilter, Rollenfilter und Suche](../web/anleitung-bilder/stellensuche.png)
-
-Die Suche legt zusätzlich einen Rechercheauftrag für den Projektchat an. Er sucht passende Arbeitgeber, Unternehmen ihrer Branche und Zulieferer. Er erhält Fachgebiete oder passende öffentliche Stellentitel und deinen Suchort. Unter **Weitere Jobbörsen und Karriereseiten durchsuchen** kannst du diesen Auftrag erneut starten. Lass ihn nach öffentlich erreichbaren Einzelanzeigen suchen, etwa auf Stepstone, Indeed, LinkedIn oder Unternehmensseiten. Falls der Chat auf deinen Auftrag wartet, starte dort den Projekt-Skill `$meine-bewerbungen` in Codex oder `/meine-bewerbungen` in Claude Code. Die App prüft die zurückgegebenen Treffer lokal gegen deinen Lebenslauf.
-
-Lies bei jedem Vorschlag Firma, Aufgaben und Überschneidungen mit deinem Lebenslauf. **Originalanzeige öffnen** führt zur Quelle. **Portalversand verfügbar** kennzeichnet ein unterstütztes Greenhouse-Ziel. **Portalversand nach Formularprüfung** kennzeichnet unterstützte Links von Personio, JOIN, Lever und Teamtailor. Bei **Persönlicher Versand** kannst du den Entwurf vorbereiten und selbst beim Arbeitgeber einreichen.
-
-![Ein fiktiver Treffer mit Firma, Aufgaben und Überschneidungen zum Lebenslauf](../web/anleitung-bilder/stellenvorschlag.png)
+![Council-Suche nach dem Hinterlegen des Lebenslaufs mit Ort, Umland und optionalen Stichwörtern](../web/anleitung-bilder/stellensuche.png)
 
 ## Eine Schreibvorlage wählen
 
@@ -61,7 +53,9 @@ Der Chat-Starter wählt bei einem neuen Arbeitsbereich den verwendeten Client. U
 
 | Rolle | Codex | Claude Code |
 | --- | --- | --- |
-| Webrecherche | GPT-6 Luna · hoch | Haiku · hoch |
+| Council-Webrecherche | GPT-6.1 Sol · mittel | Haiku · hoch |
+| Zwei Lebenslaufbewertungen | GPT-6.1 Terra · mittel | Sonnet · mittel |
+| Council-Entscheidung | GPT-6.1 Sol · mittel | Sonnet · mittel |
 | Anschreiben | GPT-6.2 Sol · mittel | Haiku · hoch |
 | Faktenprüfung | GPT-6.2 Sol · mittel | Sonnet · mittel |
 | Portalfragen im Chat | GPT-6 Luna · hoch | Haiku · hoch |
@@ -70,7 +64,7 @@ Die gewöhnliche Quellensuche, der lokale Abgleich und der freigegebene Formular
 
 ## Einen Entwurf prüfen
 
-1. Wähle beim Treffer **Bewerbung vorbereiten**. Lies, welche Angaben der Anbieter verarbeiten soll, und bestätige die Erstellung. Bei Codex klickst du auf **Entwurf mit ChatGPT erstellen**. Bei Claude wählst du **Auftrag für Claude Code erstellen** und startest im Projektchat `/meine-bewerbungen`. Die App übernimmt den geprüften Entwurf.
+1. Im Beispielmodus kannst du auf **Bewerbung vorbereiten** klicken. Im eigenen Arbeitsbereich nutzt du diesen Abschnitt für bereits angelegte Entwürfe. Council-Empfehlungen führen direkt zur Originalanzeige.
 2. Wähle auf der Startseite eine Stelle aus der Liste. Daneben liest du das zugehörige Anschreiben. **Bewerbung prüfen** öffnet Antworten, Anlagen und Freigabe für genau diese Stelle. Unter **Bewerbungen** findest du alle vorbereiteten Stellen. Öffne **Faktenprüfung anzeigen**, um das Ergebnis der unabhängigen Prüfung zu lesen.
 3. Prüfe **Anschreiben**, **Antworten**, **Unterlagen** und **Zielportal**. Speichere Textänderungen mit **Text & PDF speichern** und geänderte Formularangaben mit **Antworten speichern**. Eine Änderung hebt eine bestehende Freigabe auf.
 
