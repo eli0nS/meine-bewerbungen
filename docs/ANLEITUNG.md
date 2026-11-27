@@ -28,7 +28,11 @@ Prüfe Name und E-Mail und klicke auf **Suchprofil speichern**. Mehrere E-Mail-A
 
 ## Passende Stellen finden
 
-Unter **Bewerbungen** startet **Stellen nach Lebenslauf suchen** die lokale Suche. Die App lädt öffentliche Anzeigen von Jobbörsen und Firmenportalen, darunter BMW Group, MAN, SAP, Airbus, Bosch, ZF und Schaeffler, soweit deren Quellen erreichbar sind. Die Auswahl richtet sich nach Aufgaben und Lebenslauf. Ein unbekanntes Gehalt erscheint als offener Punkt. Ort und Stichwörter grenzen die Treffer weiter ein. Über **Ich habe schon eine Stellenanzeige** kannst du den direkten Link zu einer einzelnen Stelle bei Greenhouse, Personio, JOIN, Lever oder Teamtailor prüfen.
+Unter **Bewerbungen** startet **Council-Suche starten** die Suche für München und das ausgewählte Umland. Die App ruft ihre eingerichteten Firmenportale und Jobbörsen ab. Der Rechercheagent sucht weitere direkte Karriereseiten in der Region. Stepstone und Indeed liefern bei öffentlich zugänglichen Anzeigen zusätzliche Hinweise. An deinen Portalkonten meldest du dich direkt im Browser an.
+
+Mit einer aktiven Codex-Anmeldung startet die App die Agenten selbst. In Claude Code öffnest du den Projektchat mit `/meine-bewerbungen`. Die Aktivitätsanzeige nennt die gerade arbeitenden Rollen. Zwei Agenten bewerten den Lebenslauf getrennt. Der Council vergibt für jede Anzeige bis zu 50 Punkte für Aufgaben, 30 für Kenntnisse und 20 für Erfahrung. Bei einer Empfehlung ab 65 Punkten erscheint die Stelle mit Begründung, Belegen und offenen Anforderungen. Über **Originalanzeige öffnen** bewirbst du dich selbst.
+
+Unter **Schnellsuche und Bewerbungsentwürfe** findest du weiterhin die Suche über direkt eingerichtete öffentliche Quellen. Dazu gehören beispielsweise BMW Group, MAN, SAP, Airbus, Bosch, ZF und Schaeffler. Über **Ich habe schon eine Stellenanzeige** kannst du eine öffentliche Einzelanzeige bei Greenhouse, Personio, JOIN, Lever oder Teamtailor prüfen.
 
 ![Suchansicht nach dem Hinterlegen des Lebenslaufs mit Ortsfilter, Rollenfilter und Suche](../web/anleitung-bilder/stellensuche.png)
 

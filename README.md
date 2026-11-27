@@ -12,6 +12,10 @@ Teile den **[Installationslink](INSTALL.md)** mit einem lokalen Codex- oder Clau
 
 ![Suchprofil vor der ersten Suche mit Verfügbarkeit, Gehalt und erkannten Kontaktdaten aus einem fiktiven Lebenslauf](web/anleitung-bilder/suchprofil.png)
 
+## Council-Suche und manuelle Bewerbung
+
+Die Council-Suche prüft öffentliche Stellen in München und im gewählten Umland. Sie kombiniert direkte Firmenquellen mit einer Webrecherche auf weiteren Karriereseiten. Zwei Agenten analysieren den Lebenslauf getrennt. Der Council bewertet anschließend Aufgaben, Kenntnisse und Erfahrung und empfiehlt belegte Treffer ab 65 %. Das Dashboard zeigt währenddessen die arbeitenden Rollen. Die Bewerbung erfolgt über die Originalanzeige beim Arbeitgeber.
+
 ## Von der Suche zur Bewerbung
 
 1. **Lebenslauf hinzufügen.** Die PDF bleibt im privaten Datenordner des Betriebssystemkontos. Der Abgleich verwendet ausschließlich den Lebenslauf der jeweiligen Person. Ort und Stichwörter können die Suche einschränken.

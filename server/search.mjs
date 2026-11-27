@@ -109,10 +109,16 @@ export async function findJobMatches({cvText,query='',place='',boards=[],existin
   return {listings:matchListings(checkPreferences(candidates,preferences),{cvText,query,place,existing}),sources:{checked:reached.length,total:results.length}};
 }
 
+export function locationMatches(location, place) {
+  const locations=normalize(place).split(/[,;]/).map(name=>name.trim()).filter(Boolean).flatMap(name=>locationNames[name]||[name]);
+  const actual=' '+normalize(location||'').replace(/[^a-z0-9]+/g,' ').trim()+' ';
+  return !locations.length||locations.some(name=>actual.includes(' '+name.replace(/[^a-z0-9]+/g,' ').trim()+' ')||
+    (['remote','homeoffice','home office'].includes(name)&&/\b(remote|home office|homeoffice)\b/i.test(actual)));
+}
+
 export function matchListings(candidates,{cvText,query='',place='',existing=[]}) {
   if (!cvText?.trim()) return [];
   const previous=new Set(existing);
-  const locations=normalize(place).split(/[,;]/).map(name=>name.trim()).filter(Boolean).flatMap(name=>locationNames[name]||[name]);
   const cv=normalize(cvText);
   const profileWords=words(cv);
   const relevant=specialties.filter(([,pattern])=>pattern.test(cv));
@@ -121,7 +127,7 @@ export function matchListings(candidates,{cvText,query='',place='',existing=[]})
   const matches=[];
   for(const job of candidates) {
     if(previous.has(job.target)) continue;
-    if(locations.length&&!locations.some(place=>normalize(job.location).includes(place)||(['remote','homeoffice','home office'].includes(place)&&/\b(remote|home office|homeoffice)\b/i.test(job.location)))) continue;
+    if(!locationMatches(job.location,place)) continue;
     const name=normalize(job.title);
     const full=`${name} ${normalize(job.description)}`;
     const titleWords=words(name);

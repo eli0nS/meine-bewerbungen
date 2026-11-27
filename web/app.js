@@ -15,6 +15,21 @@ let searchExpanded = false;
 let editingPreferences=false;
 let searchSources = null;
 let webTask=sessionStorage.getItem('research-task');
+let councilTask=sessionStorage.getItem('council-task');
+let councilResult=null;
+let activeCouncil='';
+let councilAgentError='';
+let checkingCouncil=false;
+let surrounding=true;
+const councilNames={research:'Firmenrecherche',core:'Lebenslauf · Fachprofil',transfer:'Lebenslauf · Transferprofil',council:'Council'};
+
+function resetCouncil() {
+  councilTask=null;
+  councilResult=null;
+  activeCouncil='';
+  councilAgentError='';
+  sessionStorage.removeItem('council-task');
+}
 let checkingWeb=false;
 let preparing = null;
 let claudePrompt = '';
@@ -47,7 +62,7 @@ async function refresh() {
   const next=await api('/state',undefined,'GET');
   const cvId=s=>s.documents.find(d=>d.kind==='cv')?.id;
   if(state&&cvId(state)!==cvId(next)) {
-    listings=[]; searched=false; webTask=null; sessionStorage.removeItem('research-task');
+    listings=[]; searched=false; webTask=null; sessionStorage.removeItem('research-task');resetCouncil();
   }
   if(!state||cvId(state)!==cvId(next)) search.place=next.preferences?.place||'';
   state=next; if(!selected&&state.jobs.length) selected=state.jobs[0].id; render();
@@ -251,6 +266,32 @@ function searchProfilePage() {
     <button class="button primary" type="submit">Suchprofil speichern</button>
   </form>`;
 }
+function councilPanel() {
+  if(councilTask&&!councilResult) return `<section class="panel council-progress" role="status"><h2>Agentenaktivität</h2>
+    ${councilAgentError?`<p>${esc(councilAgentError)}</p>`:''}
+    ${activeCouncil?`<p>Arbeitet gerade: <strong>${esc(activeCouncil)}</strong></p>`:`<p>Wartet auf den Projektchat. Starte <code>${state.provider==='claude'?'/meine-bewerbungen':'$meine-bewerbungen'}</code>, damit die Agenten den Auftrag übernehmen.</p>`}</section>`;
+  if(!councilResult) return '';
+  const result=councilResult;
+  return `<section class="search-results"><div class="section-top"><h2>Stellen mit Council-Empfehlung</h2></div>
+    <p class="hint">${result.listings.length} Empfehlungen aus ${result.rated} bewerteten Anzeigen · Empfehlung ab 65 %</p>
+    ${result.sources?`<p class="hint">Direkte Quellen erreichbar: ${result.sources.checked} von ${result.sources.total}</p>`:''}
+    ${result.sourceError?`<p class="hint">Direktsuche: ${esc(result.sourceError)}</p>`:''}
+    ${result.webNote?`<p class="hint">${esc(result.webNote)}</p>`:''}
+    <details><summary>Quellen und Lebenslaufbewertungen ansehen</summary>
+      <p class="hint">${result.checked.length} vom Rechercheagenten geprüfte Webquellen</p>
+      <ul>${result.checked.map(url=>`<li><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(new URL(url).hostname)}</a></li>`).join('')}</ul>
+      ${['core','transfer'].map(key=>`<h3>${esc(councilNames[key])}</h3><ul>${result.reviewers[key].map(note=>`<li>${esc(note)}</li>`).join('')}</ul>`).join('')}
+    </details>
+    ${result.listings.length?result.listings.map(job=>`<article class="result"><div>
+      <span class="company-name">${esc(job.employer)} · ${esc(job.location)}</span><h3>${esc(job.title)}</h3>
+      <p><strong>${job.council.percent} % Passung</strong> · Aufgaben ${job.council.duties}/50 · Kenntnisse ${job.council.skills}/30 · Erfahrung ${job.council.experience}/20</p>
+      <ul>${job.council.reasons.map(reason=>`<li>${esc(reason)}</li>`).join('')}</ul>
+      <details><summary>Belege und offene Anforderungen</summary>
+        ${job.council.gaps.length?`<ul>${job.council.gaps.map(gap=>`<li>${esc(gap)}</li>`).join('')}</ul>`:''}
+        ${job.council.evidence.map(pair=>`<p>Lebenslauf: „${esc(pair.cv)}“<br>Anzeige: „${esc(pair.advert)}“</p>`).join('')}
+      </details>
+    </div><a class="button secondary" href="${esc(job.target)}" target="_blank" rel="noopener noreferrer">Originalanzeige öffnen ↗</a></article>`).join(''):'<p>Für diesen Suchlauf gibt es keine Empfehlung.</p>'}</section>`;
+}
 function applicationsPage() {
   const job=current();
   const needsProfile=live()&&lastDocument('cv')&&(editingPreferences||state.preferences?.cvId!==lastDocument('cv').id);
@@ -258,15 +299,17 @@ function applicationsPage() {
   return `${title('Bewerbungen',live()?'Finde passende Stellen und prüfe jede Bewerbung vor dem Versand.':'Bereite eine fiktive Bewerbung vor und teste die Freigabe.',state.jobs.length?'<button class="button secondary" id="export-overview" type="button">Übersicht als HTML speichern</button>':'')}
     ${state.jobs.length?`<details class="new-application" ${searchExpanded?'open':''}><summary>${live()?'Stellen suchen oder hinzufügen':'Weitere Beispielstelle vorbereiten'}</summary>`:''}
     <section class="panel search-panel"><h2>${live()?'Passende Stellen finden':'Beispielstelle finden'}</h2>
-      ${needsProfile?searchProfilePage():live()?`<p>Die App durchsucht Stellenbörsen und Firmen direkt. Dein Projektchat kann weitere passende Arbeitgeber und Zulieferer finden. Dafür erhält er Fachgebiete oder passende öffentliche Stellentitel und deinen Suchort.</p>
+      ${needsProfile?searchProfilePage():live()?`<p>Die Council-Suche bevorzugt Karriereseiten von Firmen und ergänzt sie mit Jobbörsen. Zwei Agenten bewerten deinen Lebenslauf unabhängig. Der Council nutzt beide Bewertungen für seine Empfehlungen.</p>
         ${lastDocument('cv')?'<button class="text-button" id="edit-preferences">Suchprofil bearbeiten</button>':''}
         <form id="search-form"  class="form-stack">
           <div class="two-fields">
-            ${input('Ort oder Remote (optional)','place',search.place,'placeholder="Zum Beispiel München, Remote"')}
+            ${input('Ort oder Remote (optional)','place',(search.place||'München'),'placeholder="Zum Beispiel München, Remote"')}
             ${input('Rolle oder Stichwörter (optional)','query',search.query,'placeholder="Zum Beispiel Testing, Beratung"')}
           </div>
+          <label class="consent"><input type="checkbox" name="surrounding" ${surrounding?'checked':''}>Münchner Umland einbeziehen</label>
+          ${lastDocument('cv')?'<p class="hint">Für die Bewertung verarbeitet dein gewählter KI-Anbieter den Lebenslauftext. Die App entfernt erkannte Kontaktdaten. An die Websuche gehen Fachbegriffe und Suchorte.</p>':''}
           <details class="search-options"><summary>Weitere Firmenportale einbeziehen</summary><label>Greenhouse-Firmenlinks<textarea name="boards" rows="2" placeholder="https://job-boards.greenhouse.io/firma">${esc(search.boards.join('\n'))}</textarea></label><p class="hint">Bis zu fünf Links. Pro Zeile ein Firmenportal.</p></details>
-          ${lastDocument('cv')?'<button class="button primary" type="submit">Stellen nach Lebenslauf suchen '+arrow+'</button>':route('documents','Lebenslauf hinzufügen','primary')}
+          ${lastDocument('cv')?'<button class="button primary" type="submit" value="council">Council-Suche starten</button><details class="search-options"><summary>Schnellsuche und Bewerbungsentwürfe</summary><button class="button secondary" type="submit">Stellen nach Lebenslauf suchen '+arrow+'</button></details>':route('documents','Lebenslauf hinzufügen','primary')}
         </form>
         ${lastDocument('cv')?`<details class="search-options"><summary>Weitere Jobbörsen und Karriereseiten durchsuchen</summary><p class="hint">Dein Chat-Agent sucht zusätzlich bei passenden Firmen, ihren Zulieferern und auf Jobbörsen. Treffer mit belegten Aufgaben erscheinen in dieser Liste.</p><button id="web-research" class="button secondary" type="button">Webrecherche starten</button>${webTask?`<p role="status">Der Auftrag liegt bereit. Öffne deinen Projektchat und starte <code>${state.provider==='claude'?'/meine-bewerbungen':'$meine-bewerbungen'}</code>. Treffer erscheinen hier.</p>`:''}</details>
         <details class="search-options direct-search"><summary>Ich habe schon eine Stellenanzeige</summary>
@@ -274,8 +317,9 @@ function applicationsPage() {
           <p class="hint">Einzelanzeige bei Greenhouse, Personio, JOIN, Lever oder Teamtailor.</p><button class="button secondary" type="submit">Stellenanzeige laden ${arrow}</button></form>
         </details>`:''}`:`<form id="search-form" class="form-stack"><p class="hint">Entwicklungsingenieur:in Prüfsysteme bei Nordstern Systeme.</p><button class="button primary" type="submit">Beispielstelle suchen ${arrow}</button></form>`}
     </section>
-    ${webTask&&live()?'<p class="hint" role="status">Weitere Firmen und Zulieferer werden über den Projektchat recherchiert. Öffne bei Bedarf den Projektchat mit dem installierten Skill. Die Ergebnisse erscheinen hier.</p>':''}
-    ${searched?`<section class="search-results"><div class="section-top"><h2>${searchSources?'Vorschläge aus der Stellensuche':live()?'Gefundene Anzeige':'Gefundene Beispielstelle'}</h2></div>
+    ${live()?councilPanel():''}
+    ${!councilTask&&webTask&&live()?'<p class="hint" role="status">Weitere Firmen und Zulieferer werden über den Projektchat recherchiert. Öffne bei Bedarf den Projektchat mit dem installierten Skill. Die Ergebnisse erscheinen hier.</p>':''}
+    ${!councilTask&&searched?`<section class="search-results"><div class="section-top"><h2>${searchSources?'Vorschläge aus der Stellensuche':live()?'Gefundene Anzeige':'Gefundene Beispielstelle'}</h2></div>
       ${searchSources?`<p class="hint search-count">${searchSources.checked} von ${searchSources.total} Quellen erreichbar · ${listings.length} Vorschläge</p>`:''}
       ${listings.length?listings.map((j,i)=>`<article class="result"><div><span class="company-name">${esc(j.employer)}</span><h3>${esc(j.title)}</h3><p>${esc(j.location)}${live()?' · '+esc(j.portal||'Greenhouse'):''}</p><p>${esc(j.description.slice(0,240))}${j.description.length>240?'…':''}</p>${j.matchesProfile?.length?`<p><strong>Überschneidungen mit dem Lebenslauf</strong> · ${esc(j.matchesProfile.join(', '))}</p>`:''}${j.preferenceNotes?.length?`<p>${esc(j.preferenceNotes.join(' · '))}</p>`:''}${j.target?`<p><a href="${esc(j.target)}" target="_blank" rel="noopener noreferrer">Originalanzeige öffnen ↗</a> · ${j.source?.region==='external'?'Persönlicher Versand':j.source?.region==='hosted'?'Portalversand nach Formularprüfung':'Portalversand verfügbar'}</p>`:''}</div><button class="button secondary prepare" data-index="${i}" ${!ready()?'disabled':''}>Bewerbung vorbereiten ${arrow}</button></article>`).join(''):`<p>${searchSources?'Keine weiteren passenden Stellen gefunden. Erweitere den Ort oder füge weitere Firmenportale hinzu.':'Keine Anzeige gefunden.'}</p>`}
       ${listings.length&&!ready()?`<div class="steps-needed"><p>Für den Entwurf brauchst du dein Profil und einen Lebenslauf.</p>${route('documents','Unterlagen ergänzen')}</div>`:''}
@@ -411,6 +455,38 @@ setInterval(async()=>{
   finally {checkingWeb=false;}
   webTask=null;sessionStorage.removeItem('research-task');render();
 },3000);
+setInterval(async()=>{
+  if(!councilTask||councilResult||checkingCouncil||busy||!state||!live()) return;
+  checkingCouncil=true;
+  const id=councilTask;
+  try {
+    const result=await get('/council/'+id);
+    if(id!==councilTask) return;
+    if(result.status==='ready') {
+      councilResult=result;
+      activeCouncil='';
+      if(page==='applications') render();
+    } else {
+      const active=result.active.map(role=>councilNames[role]).filter(Boolean).join(' · ');
+      if(active!==activeCouncil) {
+        activeCouncil=active;
+        if(page==='applications') render();
+      }
+      const agentError=result.agentError||'';
+      if(agentError!==councilAgentError) {
+        councilAgentError=agentError;
+        if(page==='applications') render();
+      }
+    }
+  } catch(error) {
+    if(id===councilTask) {
+      resetCouncil();
+      notify(error.message,true);
+      if(page==='applications') render();
+    }
+  } finally {checkingCouncil=false;}
+},2500);
+
 function edits(job) { return unsaved.get(job?.id)||{}; }
 function markEdits(job,form) {
   const draft=edits(job);
@@ -473,7 +549,7 @@ function bind(){
     const cvId=lastDocument('cv').id;
     action(async()=>{
       await api('/search-profile',{name,email,preferences,cvId});
-      editingPreferences=false;search.place=preferences.place;listings=[];searched=false;
+      editingPreferences=false;search.place=preferences.place;listings=[];searched=false;resetCouncil();
       webTask=null;sessionStorage.removeItem('research-task');
       notify('Suchprofil gespeichert. Du kannst die Suche jetzt starten.');
     });
@@ -566,12 +642,25 @@ function bind(){
   for(const id of ['search-form','direct-search-form']) document.getElementById(id)?.addEventListener('submit',event=>{
     event.preventDefault();
     const form=new FormData(event.currentTarget);
+    const useCouncil=live()&&event.submitter?.value==='council';
+    surrounding=form.has('surrounding');
     const direct=id==='direct-search-form';
     if(direct) search={...search,url:String(form.get('url')||'').trim()};
     else search={...search,query:String(form.get('query')||''),place:String(form.get('place')||''),boards:String(form.get('boards')||'').split(/\r?\n/).map(line=>line.trim()).filter(Boolean)};
     action(async()=>{
       const {query,place,boards,url}=search;
       if(!direct&&boards.length>5) throw new Error('Bitte füge höchstens fünf Firmenportale hinzu.');
+      resetCouncil();
+      if(useCouncil) {
+        webTask=null;
+        sessionStorage.removeItem('research-task');
+        listings=[];searched=false;searchExpanded=true;
+        notify('Direkte Firmen- und Stellenquellen werden abgefragt…');
+        const {id}=await api('/council',{query,place,boards,surrounding});
+        councilTask=id;
+        sessionStorage.setItem('council-task',id);
+        return;
+      }
       notify('Stellen werden gesucht…');
       let searchError='';
       let result={listings:[]};
@@ -594,6 +683,7 @@ function bind(){
   });
   document.querySelectorAll('.prepare').forEach(button=>button.addEventListener('click',()=>openPreparation(Number(button.dataset.index))));
   document.querySelector('#web-research')?.addEventListener('click',()=>action(async()=>{
+    resetCouncil();
     search.place=document.querySelector('#search-form [name=place]').value.trim();
     const task=await api('/research',{place:search.place,query:document.querySelector('#search-form [name=query]').value.trim()});
     webTask=task.id; sessionStorage.setItem('research-task',task.id); searchExpanded=true;

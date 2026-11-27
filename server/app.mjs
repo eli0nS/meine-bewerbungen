@@ -10,7 +10,8 @@ import { Store, digest, now } from './store.mjs';
 import { makePdf } from './documents.mjs';
 import { seedDemo, demoLetter, demoListing, newJob } from './demo.mjs';
 import { validateTarget, deliver, publicFormFields } from './portals.mjs';
-import { findJobMatches, matchListings, officialListing, parseJobLink, searchTopics, sourceSchema } from './search.mjs';
+import { findJobMatches, locationMatches, matchListings, officialListing, parseJobLink, searchTopics, sourceSchema } from './search.mjs';
+import { anonymizedCv, councilArea, generateCouncil, validateCouncilResult } from './council.mjs';
 import { assertDraftEvidence, auditSchema, draftPrompt, draftSchema, generateDraft, handoffSchema, installCodex, nativePacket, openCodexLogin, providerStatus } from './agent.mjs';
 import { createNativeQueue } from './native-queue.mjs';
 import { webResults } from './discovery.mjs';
@@ -35,7 +36,7 @@ async function pdfText(document,lines=false) {
   finally { await task.destroy(); }
 }
 
-export function createApp({ dataDir, mode='demo', headless=mode==='demo', fixtureScenario='success', entry={} }) {
+export function createApp({ dataDir, mode='demo', headless=mode==='demo', fixtureScenario='success', entry={}, automaticCouncil=false }) {
   const store = new Store(join(dataDir,'atelier.sqlite'));
   const app = express();
   const session = randomBytes(32).toString('hex');
@@ -44,6 +45,7 @@ export function createApp({ dataDir, mode='demo', headless=mode==='demo', fixtur
   const fixtures = new Map();
   const native = createNativeQueue(join(dataDir,'native-inbox'));
   const research = createNativeQueue(join(dataDir,'research-inbox'));
+  const council = createNativeQueue(join(dataDir,'council-inbox'));
   const discovered = new Map();
   let matchedTopics;
   function remember(listings) {
@@ -269,6 +271,65 @@ export function createApp({ dataDir, mode='demo', headless=mode==='demo', fixtur
     const candidates=webResults.parse(result);
     const cvText=await pdfText(store.document(cv.id));
     res.json({status:'ready',listings:remember(matchListings(checkPreferences(candidates,prefs),{cvText,query:task.query,place:task.place,existing:store.read().jobs.map(j=>j.target)}))});
+  });
+  app.post('/api/council',async(req,res)=>{
+    if(mode!=='live') throw fail('Die Council-Suche läuft im eigenen Arbeitsbereich.');
+    const {query,place,boards,surrounding}=z.object({query:z.string().max(300),place:z.string().max(160),
+      boards:z.array(z.string().max(2400)).max(5),surrounding:z.boolean()}).strict().parse(req.body);
+    const cv=newestDocument('cv');
+    const prefs=savedPreferences(cv);
+    const document=store.document(cv.id);
+    const cvText=await pdfText(document);
+    if(!cvText) throw fail('Die Suche braucht einen Lebenslauf mit auswählbarem Text.');
+    const topics=searchTopics(cvText);
+    if(prefs.occupation&&!topics.includes(prefs.occupation)) topics.unshift(prefs.occupation);
+    if(!topics.length&&!query.trim()) throw fail('Für die Websuche brauchst du eine Berufsbezeichnung oder ein fachliches Stichwort.');
+    const state=store.read();
+    const masked=anonymizedCv(cvText,state.profile,extractContacts(await pdfText(document,true)));
+    const area=councilArea(place.trim()||prefs.place||'München',surrounding);
+    const prefsHash=digest(prefs);
+    const hash=digest([cv.id,prefsHash,query,area,boards]);
+    const existing=state.jobs.map(job=>job.target);
+    let feeds;
+    try { feeds=await findJobMatches({cvText,query,place:area,boards,existing,preferences:prefs}); }
+    catch(error) { feeds={listings:[],sources:null,sourceError:error.message}; }
+    if(newestDocument('cv')?.id!==cv.id || digest(savedPreferences(cv))!==prefsHash)
+      throw fail('Lebenslauf oder Suchprofil wurde verändert. Starte die Suche erneut.');
+    const local=feeds.listings.filter(job=>job.target).slice(0,16).map(job=>({...job,description:job.description.slice(0,4500)}));
+    const packet={topics,query,area,local,cvText:masked};
+    const id=await council.issue(packet,{hash,target:'council',local,cvText:masked,cvId:cv.id,prefsHash,
+      area,sources:feeds.sources,sourceError:feeds.sourceError});
+    const task=council.get(id);
+    if(automaticCouncil&&state.provider==='codex'&&!task.started) {
+      task.started=true;
+      const progress=roles=>council.progressUpdate(id,roles);
+      void (async()=>{
+        try {
+          if((await providerStatus('codex')).status!=='ready') throw new Error('Die lokale Codex-Anmeldung fehlt.');
+          const result=await generateCouncil(packet,progress);
+          await council.complete(id,result);
+        } catch(error) {
+          task.agentError=error.message;
+          await progress([]).catch(()=>{});
+        }
+      })();
+    }
+    res.json({id});
+  });
+  app.get('/api/council/:id',async(req,res)=>{
+    if(mode!=='live') throw fail('Die Council-Suche läuft im eigenen Arbeitsbereich.');
+    const task=council.get(req.params.id);
+    const cv=newestDocument('cv');
+    if(cv?.id!==task.cvId) throw fail('Dein Lebenslauf wurde geändert. Starte die Suche erneut.');
+    const prefs=savedPreferences(cv);
+    if(task.prefsHash!==digest(prefs)) throw fail('Dein Suchprofil wurde geändert. Starte die Suche erneut.');
+    const result=await council.result(req.params.id);
+    if(!result) return res.json({status:'waiting',active:await council.progress(req.params.id),sources:task.sources,
+      sourceError:task.sourceError,agentError:task.agentError});
+    const verified=validateCouncilResult(result,task);
+    const listings=checkPreferences(verified.listings.filter(job=>locationMatches(job.location,task.area)),prefs);
+    return res.json({status:'ready',listings,sources:task.sources,sourceError:task.sourceError,checked:verified.result.checked,
+      reviewers:verified.result.reviewers,webNote:verified.result.webNote,rated:verified.result.decisions.length});
   });
   app.post('/api/claude/export',async(req,res) => {
     if(mode!=='live') throw fail('Die Demo verwendet einen fiktiven Entwurf.');

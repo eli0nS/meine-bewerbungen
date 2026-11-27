@@ -45,7 +45,7 @@ try {
   await page.getByLabel('Gewünschte Wochenstunden').fill('40');
   await page.screenshot({path:join(assets,'suchprofil.png'),fullPage:true});
   await page.getByRole('button',{name:'Suchprofil speichern'}).click();
-  await page.getByRole('button',{name:'Stellen nach Lebenslauf suchen'}).waitFor();
+  await page.getByRole('button',{name:'Council-Suche starten'}).waitFor();
   await page.locator('#toast.show').waitFor({state:'hidden'});
   await page.screenshot({path:join(assets,'stellensuche.png')});
   await context.route('**/api/providers/codex',route=>route.fulfill({json:{status:'signed_out',help:'Melde dich im Browser mit deinem ChatGPT-Konto an.',installUrl:'https://learn.chatgpt.com/docs/codex/cli'}}));

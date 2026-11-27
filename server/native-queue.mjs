@@ -33,10 +33,10 @@ export async function pendingRequests(folder) {
     try { item=await loadJson(lockPath(folder,id,'request')); }
     catch(error) { if(error.code==='ENOENT')continue;throw error; }
     if(Date.now()>=item.expiresAt) {
-      await remove(lockPath(folder,id,'request')); await remove(lockPath(folder,id,'result'));
+      await Promise.all(['request','result','progress'].map(type=>remove(lockPath(folder,id,type))));
       continue;
     }
-    if(item.id===id&&!(await nativeResult(folder,id))) requests.push(item.topics?{id,topics:item.topics,place:item.place}:{id,employer:item.context.listing.employer,title:item.context.listing.title});
+    if(item.id===id&&!(await nativeResult(folder,id))) requests.push(item.area?{id,topics:item.topics,area:item.area}:item.topics?{id,topics:item.topics,place:item.place}:{id,employer:item.context.listing.employer,title:item.context.listing.title});
   }
   return requests;
 }
@@ -58,11 +58,21 @@ export async function completeNativeRequest(folder,id,result) {
   await writeJson(lockPath(folder,id,'result'),result);
 }
 
+export async function nativeProgress(folder,id) {
+  try { return await loadJson(lockPath(folder,id,'progress')); }
+  catch(error) { if(error.code==='ENOENT') return []; throw error; }
+}
+
+export async function updateNativeProgress(folder,id,roles) {
+  await readNativeRequest(folder,id);
+  await writeJson(lockPath(folder,id,'progress'),roles);
+}
+
 export function createNativeQueue(folder) {
   const active=new Map();
   const forget=async id=>{
     active.delete(id);
-    await Promise.all(['request','result'].map(type=>remove(lockPath(folder,id,type))));
+    await Promise.all(['request','result','progress'].map(type=>remove(lockPath(folder,id,type))));
   };
   async function issue(packet,metadata) {
     for(const [id,entry] of active) if(Date.now()>=entry.expiresAt) await forget(id);
@@ -86,5 +96,6 @@ export function createNativeQueue(folder) {
   }
   async function result(id) { get(id);return nativeResult(folder,id); }
   const pending=()=>[...active].filter(([,entry])=>Date.now()<entry.expiresAt).map(([id,{target,source}])=>({id,target,source}));
-  return {issue,get,result,forget,pending};
+  return {issue,get,result,forget,pending,progress:id=>nativeProgress(folder,id),
+    progressUpdate:(id,roles)=>updateNativeProgress(folder,id,roles),complete:(id,value)=>completeNativeRequest(folder,id,value)};
 }

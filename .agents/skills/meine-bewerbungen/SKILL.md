@@ -7,6 +7,10 @@ description: Richtet Meine Bewerbungen lokal ein und verarbeitet bewusst freigeg
 
 Bei einem lokalen Installationsauftrag folge der [Installation](../../../INSTALL.md). Richte das Projekt im Auftrag der Person ein, öffne die Browser-App und verwende die Rollen aus dem geklonten Ordner. Falls der laufende Client die Rollen noch nicht entdeckt, lies ihre Projektdefinitionen und übergib dieselben Anweisungen und Modelle an verfügbare Subagenten. Verwende bei Tests ausschließlich die lokale Demo.
 
+## Council-Suche
+
+Prüfe mit `node tools/native-draft.mjs council list` auf offene Council-Aufträge. Bearbeite sie zuerst nach dem [Council-Ablauf](references/council.md) mit getrennten Rollen für Firmenrecherche, Fachprofil, Transferprofil und Entscheidung. Du kannst bei einem angekündigten Auftrag mit `node tools/native-draft.mjs council wait` auf den nächsten Suchlauf warten. Council-Treffer öffnen ausschließlich die Originalanzeige für die manuelle Bewerbung.
+
 ## Rechercheaufträge
 
 1. Lies mit `node tools/native-draft.mjs research list` die offenen Rechercheaufträge. Nur die App stellt sie nach einem lesbaren Lebenslauf und einem bewussten Suchstart aus. Ohne Auftrag suchst du keine Stellen.

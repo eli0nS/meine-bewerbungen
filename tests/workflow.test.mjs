@@ -11,6 +11,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { createApp } from '../server/app.mjs';
 import { Store } from '../server/store.mjs';
 import { findJobMatches, matchListings, parseJobLink } from '../server/search.mjs';
+import { generateCouncil } from '../server/council.mjs';
 import { makePdf } from '../server/documents.mjs';
 import { assertDraftEvidence, generateDraft } from '../server/agent.mjs';
 
@@ -288,9 +289,10 @@ test('Native Claude Code handoff searches, checks the PDF, imports a verified dr
     await page.getByLabel('Rolle oder Stichwörter (optional)').fill('Testing');
     await page.getByText('Weitere Firmenportale einbeziehen',{exact:true}).click();
     await page.getByLabel('Greenhouse-Firmenlinks').fill('https://job-boards.greenhouse.io/fixture');
+    await page.getByText('Schnellsuche und Bewerbungsentwürfe',{exact:true}).click();
     await page.getByRole('button',{name:/Stellen nach Lebenslauf suchen/}).click();
     await page.getByRole('button',{name:/Bewerbung vorbereiten/}).click();
-    await page.getByRole('checkbox').check();
+    await page.getByRole('dialog').getByRole('checkbox').check();
     await page.getByRole('button',{name:/Auftrag für Claude Code erstellen/}).click();
     await page.getByText('Warte auf Claude Code …',{exact:true}).waitFor();
     const [{id}]=JSON.parse(await nativeCommand(env,['list']));
@@ -455,7 +457,7 @@ test('Home accepts a dropped CV and opens the selected letter for review', async
     assert.equal(await page.locator('#letter-text').inputValue(),'Anschreiben für West');
     await page.goto(env.base);
     await page.getByRole('button',{name:'Zur Stellensuche'}).click();
-    await page.getByRole('button',{name:'Stellen nach Lebenslauf suchen'}).waitFor();
+    await page.getByRole('button',{name:'Council-Suche starten'}).waitFor();
   } finally { await browser.close(); await env.close(); }
 });
 
@@ -495,4 +497,67 @@ test('Hosted posting uses confirmed CV contacts and search profile before approv
     assert.equal((await env.request('/jobs/'+job.id+'/send')).status,409);
     assert.equal(env.runtime.store.read().jobs[0].answers.find(a=>a.label==='Kündigungsfrist').value,'Drei Monate');
   } finally {globalThis.fetch=original; await env.close();}
+});
+
+test('Council hides candidates until separate reviews are complete and only offers manual application',async()=>{
+  const env=await setup('success','live');
+  const browser=await chromium.launch();
+  const original=globalThis.fetch;
+  globalThis.fetch=(url,options)=>{
+    if(new URL(url).origin===env.base) return original(url,options);
+    throw new Error('Fixture blocks all public feed requests.');
+  };
+  try {
+    const cv=await makePdf('Lebenslauf','Mira Beispiel\nmira.beispiel@example.invalid\nIch entwickle Testsysteme und plane Messreihen.');
+    await env.request('/documents',{kind:'cv',name:'beispiel.pdf',base64:cv.toString('base64')});
+    await saveSearchProfile(env);
+    const page=await browser.newPage();
+    await page.goto(env.base+'/#stellen');
+    const start=page.waitForResponse(r=>r.url().endsWith('/api/council'));
+    await page.getByRole('button',{name:'Council-Suche starten'}).click();
+    const {id}=await (await start).json();
+    const search=JSON.parse(await nativeCommand(env,['council','research',id]));
+    assert.match(search.area,/Garching/);
+    assert.doesNotMatch(JSON.stringify(search),/Mira|example\.invalid/);
+    const packet=JSON.parse(await nativeCommand(env,['council','read',id]));
+    assert.doesNotMatch(packet.cvText,/Mira|example\.invalid/);
+    await page.getByText(/Wartet auf den Projektchat/).waitFor();
+    await nativeCommand(env,['council','progress',id,'core','transfer']);
+    await page.getByText('Lebenslauf · Fachprofil · Lebenslauf · Transferprofil',{exact:true}).waitFor();
+    assert.equal(await page.getByText('Stellen mit Council-Empfehlung',{exact:true}).count(),0);
+
+    const job={employer:'Fiktives Labor',title:'Test Engineer',location:'Garching',target:'https://example.org/jobs/test',
+      description:'Entwicklung von Testsystemen und Planung von Messreihen für den fiktiven Prüfstand.',portal:'Firmenwebsite'};
+    const outside={...job,location:'Münchenbernsdorf',target:'https://example.org/jobs/ausserhalb'};
+    const review={duties:43,skills:24,experience:16,recommendation:true,reasons:['Entwicklung und Messreihen sind im Lebenslauf belegt.'],
+      gaps:['Keine Erfahrung mit dem firmenspezifischen Werkzeug belegt.'],evidence:[{cv:'entwickle Testsysteme',advert:'Entwicklung von Testsystemen'}]};
+    const phases=[];
+    const result=await generateCouncil(packet,async roles=>{phases.push(roles);},async (role,instructions,schema,data,effort,options)=>{
+      switch(role){
+        case 'Firmenrecherche':
+          assert.equal(options.web,true);
+          assert.doesNotMatch(JSON.stringify(data),/Mira|example\.invalid|cvText/);
+          return {web:[job,outside],checked:['https://example.org/jobs/test'],webNote:''};
+        case 'CV-Fachprofil':
+        case 'CV-Transferprofil':
+          assert.ok(data.cvText.includes('entwickle Testsysteme'));
+          assert.ok(!data.reviewers);
+          return {notes:['Entwicklung von Testsystemen dokumentiert.']};
+        case 'Stellen-Council':
+          assert.equal(data.candidates.length,2);
+          return {decisions:[{...review,target:job.target},{...review,target:outside.target}]};
+      }
+    });
+    assert.deepEqual(phases[0],['research']);
+    assert.deepEqual(phases[1],['core','transfer']);
+    assert.deepEqual(phases.at(-1),['council']);
+    const invalid={...result,decisions:result.decisions.slice(0,1)};
+    await assert.rejects(nativeCommand(env,['council','complete',id],JSON.stringify(invalid)));
+    await nativeCommand(env,['council','complete',id],JSON.stringify(result));
+    await page.getByText('83 % Passung',{exact:true}).waitFor();
+    assert.equal(await page.getByRole('link',{name:/Originalanzeige öffnen/}).count(),1);
+    assert.equal(await page.getByRole('link',{name:/Originalanzeige öffnen/}).getAttribute('href'),job.target);
+    assert.equal(await page.getByRole('button',{name:/Bewerbung vorbereiten/}).count(),0);
+    assert.equal(await page.getByText(/Arbeitet gerade/).count(),0);
+  } finally {globalThis.fetch=original;await browser.close();await env.close();}
 });

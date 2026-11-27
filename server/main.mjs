@@ -19,7 +19,7 @@ function start(mode,port) {
     server.listen(port,'127.0.0.1',()=>{
       try {
         const url=browserAddress(server.address().port);
-        const runtime=createApp({dataDir:join(dataRoot,mode),mode,entry});
+        const runtime=createApp({dataDir:join(dataRoot,mode),mode,entry,automaticCouncil:true});
         runtime.setBase(url);
         entry[mode]=url;
         server.on('request',runtime.app);
