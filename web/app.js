@@ -48,9 +48,23 @@ const current = () => state.jobs.find(job=>job.id===selected);
 function notify(message,error=false) {
   const toast=document.querySelector('#toast'); clearTimeout(toastTimer); toast.textContent=message;toast.className=`show ${error?'error':''}`;toastTimer=setTimeout(()=>toast.className='',6500);
 }
-async function api(path,body,method='POST') {
-  const result=await fetch(`/api${path}`,{method,headers:body?{'Content-Type':'application/json','X-CSRF-Token':state.csrf}:{},body:body?JSON.stringify(body):undefined});
-  const data=await result.json(); if(!result.ok) throw new Error(data.error||'Die Aktion konnte nicht abgeschlossen werden.'); return data;
+async function api(path,body,method='POST',csrf=state?.csrf) {
+  const result=await fetch(`/api${path}`,{method,headers:body?{'Content-Type':'application/json','X-CSRF-Token':csrf}:{},body:body?JSON.stringify(body):undefined});
+  const data=await result.json();
+  if(!result.ok) throw Object.assign(new Error(data.error||'Die Aktion konnte nicht abgeschlossen werden.'),{status:result.status});
+  return data;
+}
+async function uploadDocument(document) {
+  try {
+    return await api('/documents',document);
+  } catch(error) {
+    // The local session guard rejected the request before any document could be saved.
+    if(![401,403].includes(error.status)) throw error;
+    const shell=await fetch('/',{cache:'no-store'});
+    if(!shell.ok) throw error;
+    const {csrf}=await get('/state');
+    return api('/documents',document,'POST',csrf);
+  }
 }
 async function refresh() {
   const next=await api('/state',undefined,'GET');
@@ -558,7 +572,7 @@ function bind(){
       const bytes=new Uint8Array(await file.arrayBuffer());
       let binary='';
       for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
-      await api('/documents',{name:file.name,kind,base64:btoa(binary)});
+      await uploadDocument({name:file.name,kind,base64:btoa(binary)});
       if(kind==='sample') templateHelpOpen=false;
       if(kind==='cv' && page==='overview') page='documents';
       notify(kind==='sample'?'Musteranschreiben als aktive Vorlage gespeichert.':'PDF lokal gespeichert.');

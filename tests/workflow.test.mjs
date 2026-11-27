@@ -435,6 +435,29 @@ test('Research opens only after CV upload and accepts only matches for that same
   } finally {await env.close();}
 });
 
+test('File selection renews a stale local session before saving the CV',async()=>{
+  const env=await setup('success','live');
+  const browser=await chromium.launch();
+  try {
+    const page=await browser.newPage();
+    await page.goto(env.base);
+    const picker=page.getByLabel('Datei auswählen',{exact:true});
+    await picker.waitFor({state:'attached'});
+    const pdf=await makePdf('Fiktiver Lebenslauf','Ich entwickle Prüfaufbauten.');
+    const responses=[];
+    page.on('response',response=>{
+      if(response.url()===env.base+'/api/documents'&&response.request().method()==='POST') responses.push(response.status());
+    });
+    await page.context().clearCookies({name:'bewerbung_live'});
+    await picker.setInputFiles({name:'Beispiel.pdf',mimeType:'application/pdf',buffer:pdf});
+    await page.getByRole('link',{name:/Beispiel\.pdf/}).waitFor();
+    assert.deepEqual(responses,[401,200]);
+    const docs=env.runtime.store.documents().filter(document=>document.kind==='cv');
+    assert.equal(docs.length,1);
+    assert.deepEqual(Buffer.from(env.runtime.store.document(docs[0].id).bytes),pdf);
+  } finally { await browser.close(); await env.close(); }
+});
+
 test('Home accepts a dropped CV and opens the selected letter for review', async()=>{
   const env=await setup('success','live');
   const browser=await chromium.launch({headless:true});
