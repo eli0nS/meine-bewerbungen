@@ -14,6 +14,7 @@ let searched = false;
 let searchExpanded = false;
 let editingPreferences=false;
 let councilTask=sessionStorage.getItem('council-task');
+let councilRunner=councilTask?sessionStorage.getItem('council-runner')||'':'';
 let councilResult=null;
 let activeCouncil='';
 let councilAgentError='';
@@ -23,10 +24,12 @@ const councilNames={research:'Firmenrecherche',core:'Lebenslauf · Fachprofil',t
 
 function resetCouncil() {
   councilTask=null;
+  councilRunner='';
   councilResult=null;
   activeCouncil='';
   councilAgentError='';
   sessionStorage.removeItem('council-task');
+  sessionStorage.removeItem('council-runner');
 }
 let templateHelpOpen = false;
 const unsaved = new Map();
@@ -275,9 +278,11 @@ function searchProfilePage() {
   </form>`;
 }
 function councilPanel() {
-  if(councilTask&&!councilResult) return `<section class="panel council-progress" role="status"><h2>Agentenaktivität</h2>
-    ${councilAgentError?`<p>${esc(councilAgentError)}</p>`:''}
-    ${activeCouncil?`<p>Arbeitet gerade: <strong>${esc(activeCouncil)}</strong></p>`:`<p>Wartet auf den Projektchat. Starte <code>${state.provider==='claude'?'/meine-bewerbungen':'$meine-bewerbungen'}</code>, damit die Agenten den Auftrag übernehmen.</p>`}</section>`;
+  if(councilRunner&&!councilResult) return `<section class="panel council-progress"><h2>Agentenaktivität</h2>
+    <p role="status">${councilAgentError?esc(councilAgentError):activeCouncil?`Arbeitet gerade: <strong>${esc(activeCouncil)}</strong>`:
+    councilRunner==='chat'&&councilTask?`Wartet auf den Projektchat. Starte den Skill „meine-bewerbungen“, damit die Agenten den Auftrag übernehmen.`:
+    councilTask?'Die Agenten werden gestartet …':'Die App bereitet die Suche vor und prüft direkte Firmenquellen …'}</p>
+    ${councilAgentError&&councilRunner==='codex'?route('connection','KI-Verbindung prüfen'):''}</section>`;
   if(!councilResult) return '';
   const result=councilResult;
   return `<section class="search-results"><div class="section-top"><h2>Stellen mit Council-Empfehlung</h2></div>
@@ -315,16 +320,16 @@ function applicationsPage() {
             ${input('Rolle oder Stichwörter (optional)','query',search.query,'placeholder="Zum Beispiel Testing, Beratung"')}
           </div>
           <label class="consent"><input type="checkbox" name="surrounding" ${surrounding?'checked':''}>Münchner Umland einbeziehen</label>
-          ${lastDocument('cv')?'<p class="hint">Für die Bewertung verarbeitet dein gewählter KI-Anbieter den Lebenslauftext. Die App entfernt erkannte Kontaktdaten. An die Websuche gehen Fachbegriffe und Suchorte.</p>':''}
-          ${lastDocument('cv')?'<button class="button primary" type="submit">Council-Suche starten</button>':route('documents','Lebenslauf hinzufügen','primary')}
+          ${lastDocument('cv')?`<p class="hint">${state.provider==='claude'?'Claude Code übernimmt die Suche im geöffneten Projektchat über /meine-bewerbungen.':'Codex startet die Agenten direkt aus der App.'} Die App entfernt erkannte Kontaktdaten vor der Bewertung und gibt der Websuche Fachbegriffe und Suchorte.</p>
+          <button class="button primary" type="submit">Council-Suche starten</button>`:route('documents','Lebenslauf hinzufügen','primary')}
         </form>`:`<form id="search-form" class="form-stack"><p class="hint">Entwicklungsingenieur:in Prüfsysteme bei Nordstern Systeme.</p><button class="button primary" type="submit">Beispielstelle suchen ${arrow}</button></form>`}
     </section>
-    ${live()?councilPanel():''}
     ${!live()&&searched?`<section class="search-results"><div class="section-top"><h2>Gefundene Beispielstelle</h2></div>
       ${listings.length?listings.map((j,i)=>`<article class="result"><div><span class="company-name">${esc(j.employer)}</span><h3>${esc(j.title)}</h3><p>${esc(j.location)}</p><p>${esc(j.description.slice(0,240))}${j.description.length>240?'…':''}</p>${j.matchesProfile?.length?`<p><strong>Überschneidungen mit dem Lebenslauf</strong> · ${esc(j.matchesProfile.join(', '))}</p>`:''}${j.preferenceNotes?.length?`<p>${esc(j.preferenceNotes.join(' · '))}</p>`:''}${j.target?`<p><a href="${esc(j.target)}" target="_blank" rel="noopener noreferrer">Originalanzeige öffnen ↗</a> · ${j.source?.region==='external'?'Persönlicher Versand':j.source?.region==='hosted'?'Portalversand nach Formularprüfung':'Portalversand verfügbar'}</p>`:''}</div><button class="button secondary prepare" data-index="${i}" ${!ready()?'disabled':''}>Bewerbung vorbereiten ${arrow}</button></article>`).join(''):`<p>Keine Anzeige gefunden.</p>`}
       ${listings.length&&!ready()?`<div class="steps-needed"><p>Für den Entwurf brauchst du dein Profil und einen Lebenslauf.</p>${route('documents','Unterlagen ergänzen')}</div>`:''}
     </section>`:''}
     ${state.jobs.length?'</details>':''}
+    ${live()?councilPanel():''}
     ${!live()||state.jobs.length?`<div class="section-top applications-heading"><h2>Meine Bewerbungen <span class="muted">${state.jobs.length}</span></h2>${state.jobs.length?`<label class="filter-label"><span class="sr-only">Nach Status filtern</span><select id="status-filter"><option value="all">Alle Status</option>${Object.entries(labels).map(([key,label])=>`<option value="${key}" ${filter===key?'selected':''}>${label}</option>`).join('')}</select></label>`:''}</div>
     ${state.jobs.length?`<div class="review-layout"><section class="application-list" aria-label="Bewerbungsauswahl">${visible.map(j=>`<button class="application-item ${selected===j.id?'active':''}" data-job="${j.id}" ${selected===j.id?'aria-current="true"':''}><span class="company-name">${esc(j.employer)}</span><strong>${esc(j.title)}</strong><small>${esc(j.location)}</small>${badge(j.status)}</button>`).join('')||'<p>Keine Bewerbung mit diesem Status.</p>'}</section><section class="review-panel">${job&&visible.includes(job)?review(job):empty('Wähle eine Bewerbung.','Der vollständige Entwurf erscheint hier.')}</section></div>`:empty('Noch keine Bewerbungen','Sobald du einen Entwurf erstellst, erscheint er hier.')}`:''}`;
 }
@@ -353,12 +358,11 @@ setInterval(async()=>{
       if(page==='applications') render();
     } else {
       const active=result.active.map(role=>councilNames[role]).filter(Boolean).join(' · ');
-      if(active!==activeCouncil) {
-        activeCouncil=active;
-        if(page==='applications') render();
-      }
+      const runner=result.runner||councilRunner||(state.provider==='claude'?'chat':'codex');
       const agentError=result.agentError||'';
-      if(agentError!==councilAgentError) {
+      if(active!==activeCouncil||runner!==councilRunner||agentError!==councilAgentError) {
+        activeCouncil=active;
+        councilRunner=runner;
         councilAgentError=agentError;
         if(page==='applications') render();
       }
@@ -534,10 +538,19 @@ function bind(){
       searchExpanded=true;
       if(live()) {
         resetCouncil();
-        notify('Firmen und Stellen werden gesucht …');
-        const {id}=await api('/council',{query,place,surrounding});
-        councilTask=id;
-        sessionStorage.setItem('council-task',id);
+        councilRunner=state.provider==='claude'?'chat':'codex';
+        render();
+        try {
+          const {id,runner}=await api('/council',{query,place,surrounding});
+          councilTask=id;
+          councilRunner=runner||councilRunner;
+          sessionStorage.setItem('council-task',id);
+          sessionStorage.setItem('council-runner',councilRunner);
+        } catch(error) {
+          resetCouncil();
+          render();
+          throw error;
+        }
         return;
       }
       const result=await api('/search',{});

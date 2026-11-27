@@ -30,7 +30,9 @@ Prüfe Name und E-Mail und klicke auf **Suchprofil speichern**. Mehrere E-Mail-A
 
 Unter **Bewerbungen** startet **Council-Suche starten** die Suche. München und das Umland sind vorausgewählt. Du kannst den Ort ändern oder den Fokus über Stichwörter eingrenzen. Zwei Agenten leiten aus deinem Lebenslauf unabhängig passende Berufsbilder und Fachbegriffe ab. Der Rechercheagent findet dazu selbst öffentliche Stellen bei passenden Unternehmen und prüft deren Karriereseiten. Jobbörsen ergänzen die Recherche.
 
-Mit einer aktiven Codex-Anmeldung startet die App die Agenten selbst. In Claude Code öffnest du den Projektchat mit `/meine-bewerbungen`. Die Aktivitätsanzeige nennt die gerade arbeitenden Rollen. Der Council vergibt für jede Anzeige bis zu 50 Punkte für Aufgaben, 30 für Kenntnisse und 20 für Erfahrung. Bei einer Empfehlung ab 65 Punkten erscheint die Stelle mit Begründung, Belegen und offenen Anforderungen. Über **Originalanzeige öffnen** bewirbst du dich selbst.
+Mit einer aktiven Codex-Anmeldung startet die App die Agenten direkt. Wer Claude Code gewählt hat, öffnet den Projektchat und startet dort `/meine-bewerbungen`. Unter **Agentenaktivität** siehst du während der Suche, welche Rollen gerade arbeiten.
+
+Die Treffer erscheinen auf derselben Seite unter **Stellen mit Council-Empfehlung**. Der Council vergibt bis zu 50 Punkte für Aufgaben, 30 für Kenntnisse und 20 für Erfahrung. Bei einer Empfehlung ab 65 Punkten erscheinen Begründung, Belege und offene Anforderungen. Über **Originalanzeige öffnen** bewirbst du dich selbst. Bereits angelegte Bewerbungen stehen weiter unten unter **Meine Bewerbungen**.
 
 ![Council-Suche nach dem Hinterlegen des Lebenslaufs mit Ort, Umland und optionalen Stichwörtern](../web/anleitung-bilder/stellensuche.png)
 

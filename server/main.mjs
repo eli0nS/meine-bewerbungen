@@ -2,6 +2,8 @@ import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createApp } from './app.mjs';
+import { generateCouncil } from './council.mjs';
+import { providerStatus } from './agent.mjs';
 import { browserAddress, openBrowser } from '../tools/browser-start.mjs';
 
 const both=process.argv.includes('--both');
@@ -12,6 +14,11 @@ const dataRoot=resolve(process.env.ATELIER_DATA_DIR||join(homedir(),'.bewerbungs
 const entry={};
 const servers=[];
 
+async function runCouncil(packet,progress) {
+  if((await providerStatus('codex')).status!=='ready') throw new Error('Verbinde Codex unter „KI-Anbieter“ und starte die Suche erneut.');
+  return generateCouncil(packet,progress);
+}
+
 function start(mode,port) {
   return new Promise((resolve,reject)=>{
     const server=createServer();
@@ -19,7 +26,7 @@ function start(mode,port) {
     server.listen(port,'127.0.0.1',()=>{
       try {
         const url=browserAddress(server.address().port);
-        const runtime=createApp({dataDir:join(dataRoot,mode),mode,entry,automaticCouncil:true});
+        const runtime=createApp({dataDir:join(dataRoot,mode),mode,entry,runCouncil});
         runtime.setBase(url);
         entry[mode]=url;
         server.on('request',runtime.app);

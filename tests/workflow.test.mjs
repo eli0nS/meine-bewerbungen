@@ -23,9 +23,9 @@ const exampleDraft={
   values:[]
 };
 
-async function setup(scenario='success',mode='demo') {
+async function setup(scenario='success',mode='demo',options={}) {
   const dir=await mkdtemp(join(tmpdir(),'atelier-test-'));
-  const runtime=createApp({dataDir:mode==='live'?join(dir,'live'):dir,mode,headless:true,fixtureScenario:scenario});
+  const runtime=createApp({dataDir:mode==='live'?join(dir,'live'):dir,mode,headless:true,fixtureScenario:scenario,...options});
   const server=createServer(runtime.app);
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const base=`http://127.0.0.1:${server.address().port}`;runtime.setBase(base);
@@ -599,4 +599,35 @@ test('Council hides candidates until separate reviews are complete and only offe
     assert.equal(await page.getByRole('button',{name:/Bewerbung vorbereiten/}).count(),0);
     assert.equal(await page.getByText(/Arbeitet gerade/).count(),0);
   } finally {globalThis.fetch=original;await browser.close();await env.close();}
+});
+
+test('Council starts Codex directly from the search button',async()=>{
+  let finish;
+  const complete=new Promise(resolve=>{finish=resolve;});
+  const env=await setup('success','live',{runCouncil:async(packet,progress)=>{
+    assert.match(packet.cvText,/Prüfstände/);
+    await progress(['core','transfer']);
+    await complete;
+    return {web:[],checked:[],webNote:'',reviewers:{core:['Prüfstände sind belegt.'],transfer:['Testpraxis ist belegt.']},decisions:[]};
+  }});
+  const browser=await chromium.launch();
+  const original=globalThis.fetch;
+  globalThis.fetch=(url,options)=>{
+    if(new URL(url).origin===env.base) return original(url,options);
+    throw new Error('Fixture blocks all public feed requests.');
+  };
+  try {
+    const cv=await makePdf('Lebenslauf','Mira Beispiel\nmira.beispiel@example.invalid\nIch entwickle Prüfstände für Testsysteme.');
+    await env.request('/documents',{kind:'cv',name:'beispiel.pdf',base64:cv.toString('base64')});
+    await saveSearchProfile(env);
+    await env.request('/provider',{provider:'codex'});
+    const page=await browser.newPage();
+    await page.goto(env.base+'/#stellen');
+    await page.getByRole('button',{name:'Council-Suche starten'}).click();
+    await page.getByRole('status').filter({hasText:'Lebenslauf · Fachprofil · Lebenslauf · Transferprofil'}).waitFor();
+    assert.equal(await page.getByText(/Wartet auf den Projektchat/).count(),0);
+    finish();
+    await page.getByRole('heading',{name:'Stellen mit Council-Empfehlung'}).waitFor();
+    assert.equal(await page.getByText('Für diesen Suchlauf gibt es keine Empfehlung.').count(),1);
+  } finally {finish();globalThis.fetch=original;await browser.close();await env.close();}
 });

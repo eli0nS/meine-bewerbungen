@@ -99,7 +99,7 @@ export async function generateCouncil(packet, progress, run=codexResult) {
     review('transfer','CV-Transferprofil','Prüfe unabhängig übertragbare Tätigkeiten und erkennbare Lücken. Unterscheide Berufspraxis, Weiterbildung und reine Erwähnungen. Gib kurze Befunde. Keine persönlichen Kontaktdaten oder Aussagen zu Stellen.')
   ]);
   if(profile.some(result=>result.status==='rejected'))
-    throw new Error('Codex konnte die unabhängigen Lebenslaufbewertungen in diesem Lauf nicht abschließen. Der Projektchat kann übernehmen.');
+    throw new Error('Codex konnte die Lebenslaufbewertungen nicht abschließen. Prüfe die KI-Verbindung und starte die Suche erneut.');
   const [core,transfer]=profile.map(result=>result.value);
   const reviewers={core:core.notes,transfer:transfer.notes};
   const keywords=councilTopics(topics,[...core.terms,...transfer.terms],cvText);
@@ -111,7 +111,7 @@ export async function generateCouncil(packet, progress, run=codexResult) {
     'Leite aus den Fachbegriffen passende Berufsbilder und Branchen ab. Entdecke eigenständig Arbeitgeber in der Suchregion. Suche mit verschiedenen deutschen und englischen Berufsbezeichnungen. Prüfe große und kleine Firmen, Mittelstand, Zulieferer, Startups und Forschungsinstitute. Öffne öffentliche Einzelanzeigen auf den Karriereseiten. Jobbörsen sind zusätzliche Fundstellen. Prüfe Aufgaben, Ort und ob die Stelle noch offen ist. Gib zügig bis zu fünf belegte Einzelanzeigen zurück. checked enthält nur tatsächlich geöffnete HTTPS-Seiten. Gib bei fehlendem Webzugriff leere Listen zurück. Keine Anmeldung, keine Portalaktionen.',
     browsing,{topics:keywords,query,area:part},'medium',{web:true,model:councilModel})));
   const available=searches.flatMap(result=>result.status==='fulfilled'&&result.value.checked.length?[result.value]:[]);
-  if(!available.length) throw new Error('Codex konnte die öffentliche Firmenrecherche in diesem Lauf nicht abschließen. Der Projektchat kann übernehmen.');
+  if(!available.length) throw new Error('Codex konnte keine öffentlichen Stellenquellen prüfen. Starte die Suche erneut.');
   const incomplete=searches.length!==available.length?'Ein Teilgebiet konnte nicht durchsucht werden. ':'';
   const search={web:[...new Map(available.flatMap(result=>result.web).map(job=>[job.target,job])).values()],
     checked:[...new Set(available.flatMap(result=>result.checked))].slice(0,40),

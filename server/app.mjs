@@ -11,7 +11,7 @@ import { makePdf } from './documents.mjs';
 import { seedDemo, demoLetter, demoListing, newJob } from './demo.mjs';
 import { validateTarget, deliver, publicFormFields } from './portals.mjs';
 import { findJobMatches, locationMatches, matchListings, officialListing, parseJobLink, searchTopics, sourceSchema } from './search.mjs';
-import { anonymizedCv, councilArea, generateCouncil, validateCouncilResult } from './council.mjs';
+import { anonymizedCv, councilArea, validateCouncilResult } from './council.mjs';
 import { assertDraftEvidence, auditSchema, draftPrompt, draftSchema, generateDraft, handoffSchema, installCodex, nativePacket, openCodexLogin, providerStatus } from './agent.mjs';
 import { createNativeQueue } from './native-queue.mjs';
 import { webResults } from './discovery.mjs';
@@ -36,7 +36,7 @@ async function pdfText(document,lines=false) {
   finally { await task.destroy(); }
 }
 
-export function createApp({ dataDir, mode='demo', headless=mode==='demo', fixtureScenario='success', entry={}, automaticCouncil=false }) {
+export function createApp({ dataDir, mode='demo', headless=mode==='demo', fixtureScenario='success', entry={}, runCouncil }) {
   const store = new Store(join(dataDir,'atelier.sqlite'));
   const app = express();
   const session = randomBytes(32).toString('hex');
@@ -279,16 +279,17 @@ export function createApp({ dataDir, mode='demo', headless=mode==='demo', fixtur
       surrounding:z.boolean().default(true)}).parse(req.body);
     const cv=newestDocument('cv');
     const prefs=savedPreferences(cv);
+    const state=store.read();
+    const runner=runCouncil&&state.provider==='codex'?'codex':'chat';
     const document=store.document(cv.id);
     const cvText=await pdfText(document);
     if(!cvText) throw fail('Die Suche braucht einen Lebenslauf mit auswählbarem Text.');
     const topics=searchTopics(cvText);
     if(prefs.occupation&&!topics.includes(prefs.occupation)) topics.unshift(prefs.occupation);
-    const state=store.read();
     const masked=anonymizedCv(cvText,state.profile,extractContacts(await pdfText(document,true)));
     const area=councilArea(place.trim()||prefs.place||'München',surrounding);
     const prefsHash=digest(prefs);
-    const hash=digest([cv.id,prefsHash,query,area]);
+    const hash=digest([cv.id,prefsHash,query,area,runner]);
     const existing=state.jobs.map(job=>job.target);
     let feeds;
     try { feeds=await findJobMatches({cvText,query,place:area,existing,preferences:prefs}); }
@@ -298,15 +299,15 @@ export function createApp({ dataDir, mode='demo', headless=mode==='demo', fixtur
     const local=feeds.listings.filter(job=>job.target).slice(0,16).map(job=>({...job,description:job.description.slice(0,4500)}));
     const packet={topics,query,area,local,cvText:masked};
     const id=await council.issue(packet,{hash,target:'council',local,cvText:masked,cvId:cv.id,prefsHash,
-      area,sources:feeds.sources,sourceError:feeds.sourceError});
+      area,sources:feeds.sources,sourceError:feeds.sourceError,runner});
     const task=council.get(id);
-    if(automaticCouncil&&state.provider==='codex'&&!task.started) {
+    if(runner==='codex'&&(!task.started||task.agentError)) {
       task.started=true;
+      delete task.agentError;
       const progress=roles=>council.progressUpdate(id,roles);
       void (async()=>{
         try {
-          if((await providerStatus('codex')).status!=='ready') throw new Error('Die lokale Codex-Anmeldung fehlt.');
-          const result=await generateCouncil(packet,progress);
+          const result=await runCouncil(packet,progress);
           await council.complete(id,result);
         } catch(error) {
           task.agentError=error.message;
@@ -314,7 +315,7 @@ export function createApp({ dataDir, mode='demo', headless=mode==='demo', fixtur
         }
       })();
     }
-    res.json({id});
+    res.json({id,runner});
   });
   app.get('/api/council/:id',async(req,res)=>{
     if(mode!=='live') throw fail('Die Council-Suche läuft im eigenen Arbeitsbereich.');
@@ -324,7 +325,7 @@ export function createApp({ dataDir, mode='demo', headless=mode==='demo', fixtur
     const prefs=savedPreferences(cv);
     if(task.prefsHash!==digest(prefs)) throw fail('Dein Suchprofil wurde geändert. Starte die Suche erneut.');
     const result=await council.result(req.params.id);
-    if(!result) return res.json({status:'waiting',active:await council.progress(req.params.id),sources:task.sources,
+    if(!result) return res.json({status:'waiting',runner:task.runner,active:await council.progress(req.params.id),sources:task.sources,
       sourceError:task.sourceError,agentError:task.agentError});
     const verified=validateCouncilResult(result,task);
     const listings=checkPreferences(verified.listings.filter(job=>locationMatches(job.location,task.area)),prefs);
