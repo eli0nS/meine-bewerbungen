@@ -14,7 +14,7 @@ Teile den **[Installationslink](INSTALL.md)** mit einem lokalen Codex- oder Clau
 
 ## Council-Suche und manuelle Bewerbung
 
-Die Council-Suche prüft öffentliche Stellen in München und im gewählten Umland. Zwei Agenten leiten getrennt Fachbegriffe aus dem Lebenslauf ab. Damit entdeckt die Webrecherche selbstständig passende Arbeitgeber und durchsucht deren Karriereseiten. Direkte Firmenquellen ergänzen die Recherche. Der Council bewertet anschließend Aufgaben, Kenntnisse und Erfahrung und empfiehlt belegte Treffer ab 65 %. Das Dashboard zeigt währenddessen die arbeitenden Rollen. Die Bewerbung erfolgt über die Originalanzeige beim Arbeitgeber.
+Die Council-Suche prüft öffentliche Stellen in München und im gewählten Umland. Zwei Agenten leiten getrennt Fachbegriffe aus dem Lebenslauf ab. Mit diesen Begriffen durchsucht die App Firmenkarriereseiten und öffentliche Jobbörsen in getrennten Aufträgen. Der Council bewertet Aufgaben, Kenntnisse und Erfahrung und empfiehlt belegte Treffer ab 65 %. Bei aktivem Pendelfilter bleiben fachlich passende Anzeigen mit offenem Arbeitsweg separat sichtbar. Die Bewerbung erfolgt über die öffentliche Einzelanzeige.
 
 ## Von der Suche zur Bewerbung
 
@@ -34,7 +34,7 @@ Die Council-Suche prüft öffentliche Stellen in München und im gewählten Umla
 | Faktenprüfung | GPT-6.2 Sol · mittel | Sonnet · mittel | Eigener Durchgang für Qualifikationen, Zeiträume und Formularantworten. |
 | Portal | GPT-6 Luna · hoch | Haiku · hoch | Nur bei Erläuterungen im Chat. Das freigegebene Formular füllt die App ohne Modell aus. |
 
-Die Modellwahl ist auf kurze, getrennte Aufgaben abgestimmt. Lokale Suche und Portalversand verbrauchen keine Modelltokens. Die Webrecherche liefert bis zu zehn geprüfte Vorschläge je Auftrag. Für den Entwurf wird nur die ausgewählte Anzeige übergeben.
+Die Modellwahl ist auf kurze, getrennte Aufgaben abgestimmt. Lokale Suche und Portalversand verbrauchen keine Modelltokens. Die Webrecherche liefert pro Suchlauf bis zu acht Anzeigen aus Firmenkarriereseiten und bis zu acht aus Jobbörsen. Für den Entwurf wird nur die ausgewählte Anzeige übergeben.
 
 Claude Pro enthält Claude Code und kostet bei monatlicher Zahlung laut Anbieter 20 US-Dollar vor anwendbaren Steuern. Es gelten Nutzungsgrenzen. Die Aliase `haiku` und `sonnet` richten sich nach dem lokal verfügbaren Modell. Eine feste Zahl an Bewerbungen lässt sich aus dem Tarif nicht ableiten. [Claude-Tarife](https://claude.com/pricing) · [Modelle und Reasoning](https://code.claude.com/docs/en/model-config) · [Codex mit ChatGPT](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan)
 

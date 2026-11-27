@@ -576,7 +576,13 @@ test('Council hides candidates until separate reviews are complete and only offe
           assert.equal(options.web,true);
           assert.deepEqual(data.topics,['Orthopädieschuhtechnik','Schuhleisten']);
           assert.doesNotMatch(JSON.stringify(data),/Mira|example\.invalid|cvText/);
-          return {web:[job,outside],checked:['https://example.org/jobs/test'],webNote:''};
+          return {web:[outside],checked:[outside.target],webNote:''};
+        case 'Jobbörsenrecherche':
+          assert.equal(options.web,true);
+          assert.match(instructions,/Stepstone.*Indeed.*LinkedIn.*Bundesagentur/);
+          assert.deepEqual(data.topics,['Orthopädieschuhtechnik','Schuhleisten']);
+          assert.doesNotMatch(JSON.stringify(data),/Mira|example\.invalid|cvText/);
+          return {web:[{...job,portal:'Stepstone'}],checked:['https://www.stepstone.de/jobs/beispiel',job.target],webNote:''};
         case 'CV-Fachprofil':
         case 'CV-Transferprofil':
           assert.ok(data.cvText.includes('fertige individuelle Schuhleisten'));
@@ -588,7 +594,7 @@ test('Council hides candidates until separate reviews are complete and only offe
       }
     });
     assert.deepEqual(phases[0],['core','transfer']);
-    assert.deepEqual(phases.at(-2),['research']);
+    assert.ok(phases.some(roles=>roles.includes('research')&&roles.includes('boards')));
     assert.deepEqual(phases.at(-1),['council']);
     const invalid={...result,decisions:result.decisions.slice(0,1)};
     await assert.rejects(nativeCommand(env,['council','complete',id],JSON.stringify(invalid)));
@@ -596,6 +602,8 @@ test('Council hides candidates until separate reviews are complete and only offe
     await page.getByText('83 % Passung',{exact:true}).waitFor();
     assert.equal(await page.getByRole('link',{name:/Originalanzeige öffnen/}).count(),1);
     assert.equal(await page.getByRole('link',{name:/Originalanzeige öffnen/}).getAttribute('href'),job.target);
+    await page.getByText('Quellen und Lebenslaufbewertungen ansehen').click();
+    assert.equal(await page.getByText('Geprüfte Jobbörsen · Stepstone').isVisible(),true);
     assert.equal(await page.getByRole('button',{name:/Bewerbung vorbereiten/}).count(),0);
     assert.equal(await page.getByText(/Arbeitet gerade/).count(),0);
   } finally {globalThis.fetch=original;await browser.close();await env.close();}
@@ -634,12 +642,19 @@ test('Council starts Codex directly from the search button',async()=>{
     await page.getByLabel('Max. Kilometer pro Strecke').fill('20');
     await page.getByLabel('Max. Minuten für Hin- und Rückweg').fill('60');
     await page.getByRole('button',{name:'Suchprofil speichern'}).click();
+    const start=page.waitForResponse(r=>r.url().endsWith('/api/council'));
     await page.getByRole('button',{name:'Council-Suche starten'}).click();
+    const firstId=(await (await start).json()).id;
     await page.getByRole('status').filter({hasText:'Lebenslauf · Fachprofil · Lebenslauf · Transferprofil'}).waitFor();
     assert.equal(await page.getByText(/Wartet auf den Projektchat/).count(),0);
     finish();
     await page.getByRole('heading',{name:'Stellen mit Council-Empfehlung'}).waitFor();
     assert.equal(await page.getByText('Für diesen Suchlauf gibt es keine Empfehlung.').count(),1);
     assert.equal(await page.getByText(/1 ohne prüfbaren Arbeitsweg/).count(),1);
+    assert.equal(await page.getByText(/Arbeitsweg offen.*Arbeitsadresse/).isVisible(),true);
+    const retry=page.waitForResponse(r=>r.url().endsWith('/api/council'));
+    await page.getByRole('button',{name:'Council-Suche starten'}).click();
+    assert.notEqual((await (await retry).json()).id,firstId);
+    await page.getByRole('heading',{name:'Stellen mit Council-Empfehlung'}).waitFor();
   } finally {finish();globalThis.fetch=original;await browser.close();await env.close();}
 });

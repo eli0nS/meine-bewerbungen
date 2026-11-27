@@ -47,7 +47,7 @@ try {
     if(!Array.isArray(terms)||terms.length>16||terms.some(term=>typeof term!=='string')) throw new Error('Erwartet werden bis zu 16 Fachbegriffe.');
     console.log(JSON.stringify({topics:councilTopics(topics,terms,cvText),query,area}));
   } else if(council&&command==='progress') {
-    if(roles.some(role=>!['research','core','transfer','council'].includes(role))) throw new Error('Unbekannte Rolle.');
+    if(roles.some(role=>!['research','boards','core','transfer','council'].includes(role))) throw new Error('Unbekannte Rolle.');
     await updateNativeProgress(folder,id||'', [...new Set(roles)]);
   } else if(command==='read') {
     console.log(JSON.stringify(await readNativeRequest(folder,id||'')));

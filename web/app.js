@@ -21,7 +21,7 @@ let councilPhase='';
 let councilAgentError='';
 let checkingCouncil=false;
 let surrounding=true;
-const councilNames={research:'Firmenrecherche',core:'Lebenslauf · Fachprofil',transfer:'Lebenslauf · Transferprofil',council:'Council'};
+const councilNames={research:'Firmenrecherche',boards:'Jobbörsenrecherche',core:'Lebenslauf · Fachprofil',transfer:'Lebenslauf · Transferprofil',council:'Council'};
 const commuteNames={transit:'ÖPNV',bike:'Fahrrad',car:'Auto','transit-bike':'ÖPNV oder Fahrrad'};
 const km=value=>Number(value).toLocaleString('de-DE',{maximumFractionDigits:1});
 const mapsCredit='<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap-Mitwirkende</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Karte korrigieren</a> · <a href="https://transitous.org/sources/" target="_blank" rel="noopener noreferrer">ÖPNV-Datenquellen</a>';
@@ -289,6 +289,19 @@ function searchProfilePage() {
     <button class="button primary" type="submit">Suchprofil speichern</button>
   </form>`;
 }
+function councilCard(job) {
+  return `<article class="result"><div>
+    <span class="company-name">${esc(job.employer)} · ${esc(job.location)}</span><h3>${esc(job.title)}</h3>
+    <p><strong>${job.council.percent} % Passung</strong> · Aufgaben ${job.council.duties}/50 · Kenntnisse ${job.council.skills}/30 · Erfahrung ${job.council.experience}/20</p>
+    ${job.commuteReason?`<p><strong>Arbeitsweg offen</strong> · ${esc(job.commuteReason)}</p>`:''}
+    ${job.commute?`<p>${job.commute.mode==='remote'?'Vollständig remote':`${esc(commuteNames[job.commute.mode])} · bis ${km(job.commute.km)} km pro Strecke · ca. ${job.commute.minutes} Min. hin und zurück`}</p>`:''}
+    <ul>${job.council.reasons.map(reason=>`<li>${esc(reason)}</li>`).join('')}</ul>
+    <details><summary>Belege und offene Anforderungen</summary>
+      ${job.council.gaps.length?`<ul>${job.council.gaps.map(gap=>`<li>${esc(gap)}</li>`).join('')}</ul>`:''}
+      ${job.council.evidence.map(pair=>`<p>Lebenslauf: „${esc(pair.cv)}“<br>Anzeige: „${esc(pair.advert)}“</p>`).join('')}
+    </details>
+  </div><a class="button secondary" href="${esc(job.target)}" target="_blank" rel="noopener noreferrer">Originalanzeige öffnen ↗</a></article>`;
+}
 function councilPanel() {
   if(councilRunner&&!councilResult) return `<section class="panel council-progress"><h2>Agentenaktivität</h2>
     <p role="status">${councilAgentError?esc(councilAgentError):activeCouncil?`Arbeitet gerade: <strong>${esc(activeCouncil)}</strong>`:
@@ -299,26 +312,20 @@ function councilPanel() {
   const result=councilResult;
   return `<section class="search-results"><div class="section-top"><h2>Stellen mit Council-Empfehlung</h2></div>
     <p class="hint">${result.listings.length} Empfehlungen aus ${result.rated} bewerteten Anzeigen · Empfehlung ab 65 %</p>
-    ${result.commute? `<p class="hint">${result.commute.startUnavailable?'Der öffentliche Startpunkt konnte nicht geprüft werden. Prüfe ihn im Suchprofil. ':''}${result.commute.outside} außerhalb deiner Pendelgrenzen · ${result.commute.unknown} ohne prüfbaren Arbeitsweg</p>
+    ${result.commute? `<p class="hint">${result.commute.startUnavailable?'Der öffentliche Startpunkt konnte nicht geprüft werden. Prüfe ihn im Suchprofil. ':''}${result.qualified??result.listings.length+result.commute.outside+result.commute.unknown} vor der Pendelprüfung · ${result.commute.outside} außerhalb deiner Pendelgrenzen · ${result.commute.unknown} ohne prüfbaren Arbeitsweg</p>
     <p class="hint">Fahrzeiten sind Schätzungen. ÖPNV ab 7:30 und 17:00 Uhr am nächsten Werktag. Auto ohne Live-Verkehr. ${mapsCredit}</p>`:''}
     ${result.sources?`<p class="hint">Direkte Quellen erreichbar: ${result.sources.checked} von ${result.sources.total}</p>`:''}
     ${result.sourceError?`<p class="hint">Direktsuche: ${esc(result.sourceError)}</p>`:''}
     ${result.webNote?`<p class="hint">${esc(result.webNote)}</p>`:''}
     <details><summary>Quellen und Lebenslaufbewertungen ansehen</summary>
+      <p class="hint">${result.checkedJobBoards?.length?`Geprüfte Jobbörsen · ${result.checkedJobBoards.map(esc).join(', ')}`:'Keine öffentlich prüfbare Jobbörse im Quellenprotokoll.'}</p>
       <p class="hint">${result.checked.length} vom Rechercheagenten geprüfte Webquellen</p>
       <ul>${result.checked.map(url=>`<li><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(new URL(url).hostname)}</a></li>`).join('')}</ul>
       ${['core','transfer'].map(key=>`<h3>${esc(councilNames[key])}</h3><ul>${result.reviewers[key].map(note=>`<li>${esc(note)}</li>`).join('')}</ul>`).join('')}
     </details>
-    ${result.listings.length?result.listings.map(job=>`<article class="result"><div>
-      <span class="company-name">${esc(job.employer)} · ${esc(job.location)}</span><h3>${esc(job.title)}</h3>
-      <p><strong>${job.council.percent} % Passung</strong> · Aufgaben ${job.council.duties}/50 · Kenntnisse ${job.council.skills}/30 · Erfahrung ${job.council.experience}/20</p>
-      ${job.commute?`<p>${job.commute.mode==='remote'?'Vollständig remote':`${esc(commuteNames[job.commute.mode])} · bis ${km(job.commute.km)} km pro Strecke · ca. ${job.commute.minutes} Min. hin und zurück`}</p>`:''}
-      <ul>${job.council.reasons.map(reason=>`<li>${esc(reason)}</li>`).join('')}</ul>
-      <details><summary>Belege und offene Anforderungen</summary>
-        ${job.council.gaps.length?`<ul>${job.council.gaps.map(gap=>`<li>${esc(gap)}</li>`).join('')}</ul>`:''}
-        ${job.council.evidence.map(pair=>`<p>Lebenslauf: „${esc(pair.cv)}“<br>Anzeige: „${esc(pair.advert)}“</p>`).join('')}
-      </details>
-    </div><a class="button secondary" href="${esc(job.target)}" target="_blank" rel="noopener noreferrer">Originalanzeige öffnen ↗</a></article>`).join(''):'<p>Für diesen Suchlauf gibt es keine Empfehlung.</p>'}</section>`;
+    ${result.listings.length?result.listings.map(councilCard).join(''):'<p>Für diesen Suchlauf gibt es keine Empfehlung.</p>'}
+    ${result.commuteOpen?.length?`<details ${result.listings.length?'':'open'}><summary>Fachlich passende Stellen mit offenem Arbeitsweg (${result.commuteOpen.length})</summary>
+      ${result.commuteOpen.map(councilCard).join('')}</details>`:''}</section>`;
 }
 function applicationsPage() {
   const job=current();
@@ -327,7 +334,7 @@ function applicationsPage() {
   return `${title('Bewerbungen',live()?'Finde passende Stellen in deiner Region und bewirb dich über die Originalanzeige.':'Bereite eine fiktive Bewerbung vor und teste die Freigabe.',state.jobs.length?'<button class="button secondary" id="export-overview" type="button">Übersicht als HTML speichern</button>':'')}
     ${state.jobs.length?`<details class="new-application" ${searchExpanded?'open':''}><summary>${live()?'Stellen mit Council suchen':'Weitere Beispielstelle vorbereiten'}</summary>`:''}
     <section class="panel search-panel"><h2>${live()?'Passende Stellen finden':'Beispielstelle finden'}</h2>
-      ${needsProfile?searchProfilePage():live()?`<p>Aus deinem Lebenslauf leiten die Agenten passende Berufe und Branchen ab. Sie suchen selbst nach Firmen und offenen Stellen. Du siehst die Empfehlungen, sobald der Council sie geprüft hat.</p>
+      ${needsProfile?searchProfilePage():live()?`<p>Die Agenten suchen auf Firmenkarriereseiten und Jobbörsen nach Stellen, die zu deinem Lebenslauf passen. Die Ergebnisse erscheinen nach der Council-Prüfung.</p>
         ${lastDocument('cv')?'<button class="text-button" id="edit-preferences">Suchprofil bearbeiten</button>':''}
         ${state.preferences?.commuteMode?`<p class="hint">Arbeitsweg ab ${esc(state.preferences.commuteStart)} · ${esc(commuteNames[state.preferences.commuteMode])} · max. ${km(state.preferences.commuteKm)} km je Strecke und ${km(state.preferences.commuteMinutes)} Min. insgesamt</p>`:''}
         <form id="search-form"  class="form-stack">

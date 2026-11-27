@@ -146,12 +146,17 @@ export async function filterCommute(listings,prefs) {
   commute.startUnavailable=!origin&&local.some(item=>item.address);
   const weekday=nextWeekday();
   const accepted=[];
+  const commuteOpen=[];
   for(const {job,remote,address} of local) {
     if(remote) {accepted.push({...job,commute:{mode:'remote'}});continue;}
     const street=text=>fold(text).replace(/str$/,'strasse');
     const destination=origin&&address&&await locate(address.text,p=>p.street&&street(p.street)===street(address.street)&&
       fold(p.housenumber||'')===fold(address.number)&&p.postcode===address.zip&&fold(p.city||'')===fold(address.city)).catch(()=>null);
-    if(!destination) {commute.unknown++;continue;}
+    if(!destination) {
+      commuteOpen.push({...job,commuteReason:!address?'Die genaue Arbeitsadresse steht nicht fest.':
+        !origin?'Der öffentliche Startpunkt konnte nicht geprüft werden.':'Die Arbeitsadresse konnte auf der Karte nicht bestätigt werden.'});
+      continue;
+    }
     const configured=prefs.commuteMode==='transit-bike'?['transit','bike']:[prefs.commuteMode];
     const fallback=prefs.commuteMode!=='car'&&prefs.commuteCarCompany&&prefs.commuteCarSite&&
       (' '+fold(job.employer)+' ').includes(' '+fold(prefs.commuteCarCompany)+' ')&&
@@ -165,7 +170,8 @@ export async function filterCommute(listings,prefs) {
         km:Math.ceil(Math.max(...passed.legs.map(leg=>leg.distance))/100)/10,
         minutes:Math.ceil(passed.legs.reduce((total,leg)=>total+leg.duration,0)/60)}});
     } else if(journeys.every(Boolean)) commute.outside++;
-    else commute.unknown++;
+    else commuteOpen.push({...job,commuteReason:'Für mindestens ein gewähltes Verkehrsmittel konnte keine vollständige Route berechnet werden.'});
   }
-  return {listings:accepted,commute};
+  commute.unknown=commuteOpen.length;
+  return {listings:accepted,commuteOpen,commute};
 }

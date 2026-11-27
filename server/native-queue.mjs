@@ -74,9 +74,13 @@ export function createNativeQueue(folder) {
     active.delete(id);
     await Promise.all(['request','result','progress'].map(type=>remove(lockPath(folder,id,type))));
   };
-  async function issue(packet,metadata) {
+  async function issue(packet,metadata,{reuseCompleted=true}={}) {
     for(const [id,entry] of active) if(Date.now()>=entry.expiresAt) await forget(id);
-    for(const [id,entry] of active) if(entry.target===metadata.target&&entry.hash===metadata.hash) return id;
+    for(const [id,entry] of active) {
+      if(entry.target!==metadata.target||entry.hash!==metadata.hash) continue;
+      if(reuseCompleted||!(await nativeResult(folder,id))) return id;
+      await forget(id);
+    }
     if(active.size>=4) throw new Error('Es sind bereits vier Entwürfe in Arbeit. Hole sie ab oder warte, bis ein Auftrag abläuft.');
     const id=randomUUID();
     const expiresAt=Date.now()+lifetime;

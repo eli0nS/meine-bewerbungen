@@ -30,13 +30,13 @@ Unter **Arbeitsweg** kannst du einen öffentlichen Startpunkt (Haltestellenname 
 
 ## Passende Stellen finden
 
-Unter **Bewerbungen** startet **Council-Suche starten** die Suche. München und das Umland sind vorausgewählt. Du kannst den Ort ändern oder den Fokus über Stichwörter eingrenzen. Zwei Agenten leiten aus deinem Lebenslauf unabhängig passende Berufsbilder und Fachbegriffe ab. Der Rechercheagent findet dazu selbst öffentliche Stellen bei passenden Unternehmen und prüft deren Karriereseiten. Jobbörsen ergänzen die Recherche.
+Unter **Bewerbungen** startet **Council-Suche starten** die Suche. München und das Umland sind vorausgewählt. Du kannst den Ort ändern oder den Fokus über Stichwörter eingrenzen. Zwei Agenten leiten aus deinem Lebenslauf unabhängig passende Berufsbilder und Fachbegriffe ab. Ein Suchauftrag prüft Firmenkarriereseiten. Ein zweiter prüft öffentliche Jobbörsen wie Stepstone, Indeed, LinkedIn Jobs und die Jobsuche der Bundesagentur für Arbeit. Die tatsächlich geprüften Jobbörsen stehen unter **Quellen und Lebenslaufbewertungen ansehen**.
 
 Mit einer aktiven Codex-Anmeldung startet die App die Agenten direkt. Wer Claude Code gewählt hat, öffnet den Projektchat und startet dort `/meine-bewerbungen`. Unter **Agentenaktivität** siehst du während der Suche, welche Rollen gerade arbeiten.
 
 Die Treffer erscheinen auf derselben Seite unter **Stellen mit Council-Empfehlung**. Der Council vergibt bis zu 50 Punkte für Aufgaben, 30 für Kenntnisse und 20 für Erfahrung. Bei einer Empfehlung ab 65 Punkten erscheinen Begründung, Belege und offene Anforderungen. Über **Originalanzeige öffnen** bewirbst du dich selbst. Bereits angelegte Bewerbungen stehen weiter unten unter **Meine Bewerbungen**.
 
-Mit aktivem Pendelfilter kommen passende Stellen mit prüfbarem Arbeitsweg sowie klar als vollständig remote ausgewiesene Stellen in die Empfehlungen. Die App zählt Stellen mit fehlender Arbeitsadresse oder ungeklärter Route getrennt. ÖPNV-Zeiten enthalten die Wartezeit ab 7:30 bzw. 17:00 Uhr am nächsten Werktag (Montag bis Freitag). Autofahrzeiten berücksichtigen keinen Live-Verkehr. Die Strecken und Zeiten sind Schätzungen ab deinem gewählten öffentlichen Startpunkt.
+Mit aktivem Pendelfilter enthalten die Empfehlungen Stellen innerhalb deiner Pendelgrenzen sowie ausdrücklich vollständig remote ausgeschriebene Stellen. Unter **Fachlich passende Stellen mit offenem Arbeitsweg** findest du Anzeigen mit fehlender Arbeitsadresse oder ungeklärter Route. ÖPNV-Zeiten enthalten die Wartezeit ab 7:30 bzw. 17:00 Uhr am nächsten Werktag (Montag bis Freitag). Autofahrzeiten berücksichtigen keinen Live-Verkehr. Die Strecken und Zeiten sind Schätzungen ab deinem gewählten öffentlichen Startpunkt.
 
 ![Council-Suche nach dem Hinterlegen des Lebenslaufs mit Ort, Umland und optionalen Stichwörtern](../web/anleitung-bilder/stellensuche.png)
 

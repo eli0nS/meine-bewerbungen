@@ -11,7 +11,7 @@ import { makePdf } from './documents.mjs';
 import { seedDemo, demoLetter, demoListing, newJob } from './demo.mjs';
 import { validateTarget, deliver, publicFormFields } from './portals.mjs';
 import { findJobMatches, locationMatches, matchListings, officialListing, parseJobLink, searchTopics, sourceSchema } from './search.mjs';
-import { anonymizedCv, councilArea, validateCouncilResult } from './council.mjs';
+import { anonymizedCv, checkedJobBoards, councilArea, validateCouncilResult } from './council.mjs';
 import { assertDraftEvidence, auditSchema, draftPrompt, draftSchema, generateDraft, handoffSchema, installCodex, nativePacket, openCodexLogin, providerStatus } from './agent.mjs';
 import { createNativeQueue } from './native-queue.mjs';
 import { webResults } from './discovery.mjs';
@@ -312,7 +312,7 @@ export function createApp({ dataDir, mode='demo', headless=mode==='demo', fixtur
     const local=feeds.listings.filter(job=>job.target).slice(0,16).map(job=>({...job,description:job.description.slice(0,4500)}));
     const packet={topics,query,area,local,cvText:masked};
     const id=await council.issue(packet,{hash,target:'council',local,cvText:masked,cvId:cv.id,prefsHash,
-      area,sources:feeds.sources,sourceError:feeds.sourceError,runner});
+      area,sources:feeds.sources,sourceError:feeds.sourceError,runner},{reuseCompleted:false});
     const task=council.get(id);
     if(runner==='codex'&&(!task.started||task.agentError)) {
       task.started=true;
@@ -346,13 +346,15 @@ export function createApp({ dataDir, mode='demo', headless=mode==='demo', fixtur
       if(!task.checkingCommute) {
         task.checkingCommute=true;
         void filterCommute(listings,prefs).then(value=>{task.commuteResults=value;},()=>{
-          task.commuteResults={listings:[],commute:{outside:0,unknown:listings.length,startUnavailable:true,mode:prefs.commuteMode}};
+          task.commuteResults={listings:[],commuteOpen:listings.map(job=>({...job,commuteReason:'Die Routenprüfung ist fehlgeschlagen.'})),
+            commute:{outside:0,unknown:listings.length,startUnavailable:false}};
         });
       }
       return res.json({status:'waiting',runner:task.runner,active:[],phase:'commute'});
     }
     return res.json({status:'ready',...(task.commuteResults||{listings}),sources:task.sources,sourceError:task.sourceError,checked:verified.result.checked,
-      reviewers:verified.result.reviewers,webNote:verified.result.webNote,rated:verified.result.decisions.length});
+      checkedJobBoards:checkedJobBoards(verified.result.checked),reviewers:verified.result.reviewers,webNote:verified.result.webNote,
+      rated:verified.result.decisions.length,qualified:listings.length});
   });
   app.post('/api/claude/export',async(req,res) => {
     if(mode!=='live') throw fail('Die Demo verwendet einen fiktiven Entwurf.');

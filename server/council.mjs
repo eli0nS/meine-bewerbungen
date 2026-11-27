@@ -12,6 +12,15 @@ export function councilArea(place, surrounding) {
 
 const notes = z.array(z.string().trim().min(6).max(460)).min(1).max(5);
 const councilModel = 'gpt-6.1-sol';
+const boards = {
+  'stepstone.de':'Stepstone','indeed.com':'Indeed','linkedin.com':'LinkedIn Jobs',
+  'arbeitsagentur.de':'Bundesagentur für Arbeit','xing.com':'XING','meinestadt.de':'meinestadt.de'
+};
+const boardName=url=>{
+  const host=new URL(url).hostname;
+  return Object.entries(boards).find(([domain])=>host===domain||host.endsWith('.'+domain))?.[1];
+};
+export const checkedJobBoards=urls=>[...new Set(urls.map(boardName).filter(Boolean))];
 const decision = z.object({
   target: z.string().url().max(2000),
   duties: z.number().int().min(0).max(50),
@@ -24,14 +33,14 @@ const decision = z.object({
 }).strict();
 
 export const councilResult = z.object({
-  web: webResults.max(10),
+  web: webResults.max(16),
   checked: z.array(z.string().url().max(300).refine(value=>{
     const url=new URL(value);
     return url.protocol==='https:'&&!url.username&&!url.password&&!url.port&&/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(url.hostname);
   })).max(40),
   webNote: z.string().trim().max(500),
   reviewers: z.object({ core: notes, transfer: notes }).strict(),
-  decisions: z.array(decision).max(26)
+  decisions: z.array(decision).max(32)
 }).strict();
 
 function publicText(value) {
@@ -109,23 +118,44 @@ export async function generateCouncil(packet, progress, run=codexResult) {
   const [core,transfer]=profile.map(result=>result.value);
   const reviewers={core:core.notes,transfer:transfer.notes};
   const keywords=councilTopics(topics,[...core.terms,...transfer.terms],cvText);
-  await progress(['research']);
-  const browsing=councilResult.pick({web:true,checked:true,webNote:true}).extend({web:webResults.max(5)});
-  const [city,...nearby]=area.split(',').map(place=>place.trim());
-  const areas=nearby.length?[city,nearby.join(', ')]:[area];
-  const searches=await Promise.allSettled(areas.map(part=>run('Firmenrecherche',
-    'Leite aus den Fachbegriffen passende Berufsbilder und Branchen ab. Entdecke eigenständig Arbeitgeber in der Suchregion. Suche mit verschiedenen deutschen und englischen Berufsbezeichnungen. Prüfe große und kleine Firmen, Mittelstand, Zulieferer, Startups und Forschungsinstitute. Öffne öffentliche Einzelanzeigen auf den Karriereseiten. Jobbörsen sind zusätzliche Fundstellen. Prüfe Aufgaben, Ort und ob die Stelle noch offen ist. Gib in location die vollständige Adresse des Arbeitsortes (Straße Hausnummer, PLZ Ort) an, wenn die Anzeige oder eine offizielle Standortseite sie eindeutig dieser Stelle zuordnet. Verwende bei unklarem Einsatzort nur den belegten Ort. Firmenanschriften sind kein Ersatz für den Einsatzort. Markiere nur ausdrücklich vollständig ortsunabhängige Stellen als Remote. Gib zügig bis zu fünf belegte Einzelanzeigen zurück. checked enthält nur tatsächlich geöffnete HTTPS-Seiten. Gib bei fehlendem Webzugriff leere Listen zurück. Keine Anmeldung, keine Portalaktionen.',
-    browsing,{topics:keywords,query,area:part},'medium',{web:true,model:councilModel})));
-  const available=searches.flatMap(result=>result.status==='fulfilled'&&result.value.checked.length?[result.value]:[]);
-  if(!available.length) throw new Error('Codex konnte keine öffentlichen Stellenquellen prüfen. Starte die Suche erneut.');
-  const incomplete=searches.length!==available.length?'Ein Teilgebiet konnte nicht durchsucht werden. ':'';
-  const search={web:[...new Map(available.flatMap(result=>result.web).map(job=>[job.target,job])).values()],
-    checked:[...new Set(available.flatMap(result=>result.checked))].slice(0,40),
-    webNote:(incomplete+available.map(result=>result.webNote).filter(Boolean).join(' ')).slice(0,500)};
+  const browsing=councilResult.pick({web:true,checked:true,webNote:true}).extend({web:webResults.max(8)});
+  const rules=' Verwende passende deutsche und englische Berufsbezeichnungen. Prüfe sichtbare Aufgaben, Ort und ob die Anzeige noch offen ist. Gib in location die vollständige Arbeitsadresse (Straße Hausnummer, PLZ Ort) an, wenn die Anzeige oder eine offizielle Standortseite sie eindeutig genau dieser Stelle zuordnet. Recherchiere fehlende Arbeitsadressen gezielt. Wenn sie unklar bleiben, gib nur den belegten Ort an. Markiere nur ausdrücklich vollständig ortsunabhängige Stellen als Remote. Gib bis zu acht belegte Einzelanzeigen mit den wichtigsten Aufgaben zurück. checked enthält nur tatsächlich gelesene öffentliche HTTPS-Seiten. Melde gesperrte Quellen unter webNote. Keine Anmeldung, Zugangssperren oder Portalaktionen.';
+  const find=async(key,role,instructions)=>{
+    try { return await run(role,instructions+rules,browsing,{topics:keywords,query,area},'medium',{web:true,model:councilModel}); }
+    finally {
+      running.delete(key);
+      const active=[...running];
+      saved=saved.then(()=>progress(active));
+      await saved;
+    }
+  };
+  running.add('research');
+  running.add('boards');
+  await progress([...running]);
+  const [companySearch,boardSearch]=await Promise.allSettled([
+    find('research','Firmenrecherche','Suche in der Stadt und im Umland gezielt auf Karriereseiten passender Arbeitgeber. Berücksichtige Großunternehmen, Mittelstand, Zulieferer, Startups und Forschungsinstitute. Verwende für jede Anzeige die öffentliche Einzelanzeige des Arbeitgebers.'),
+    find('boards','Jobbörsenrecherche','Suche unabhängig in den öffentlichen Stellenangeboten von Stepstone, Indeed, LinkedIn Jobs, der Jobsuche der Bundesagentur für Arbeit, XING und meinestadt.de. Führe für jedes Portal eine gezielte Websuche durch, nutze bei Bedarf eine domänenspezifische öffentliche Suche (site:). Nimm öffentlich lesbare Einzelanzeigen der Jobbörsen auf. Verwende den direkten Arbeitgeberlink, wenn dieselbe Stelle dort öffentlich auffindbar ist. Unter portal steht die Jobbörse, über die du die Stelle gefunden hast.')
+  ]);
+  const company=companySearch.status==='fulfilled'&&companySearch.value.checked.length?companySearch.value:null;
+  const board=boardSearch.status==='fulfilled'&&checkedJobBoards(boardSearch.value.checked).length?boardSearch.value:null;
+  if(!company&&!board&&!local.length) throw new Error('Codex konnte keine öffentlichen Stellenquellen prüfen. Starte die Suche erneut.');
+  const available=[board,company].filter(Boolean);
+  const search={
+    web:[...new Map(available.flatMap(result=>result.web).map(job=>[job.target,job])).values()],
+    checked:[...new Set(available.flatMap(result=>result.checked.slice(0,20)))],
+    webNote:[
+      !company&&'Firmenrecherche ohne verifizierbare Webquellen.',
+      !board&&'Jobbörsenrecherche ohne verifizierbare Webquellen.',
+      ...available.map(result=>result.webNote)
+    ].filter(Boolean).join(' ').slice(0,500)
+  };
   const candidates=[...new Map([...search.web,...local].map(job=>[job.target,job])).values()];
   await progress(['council']);
-  const {decisions}=candidates.length?await run('Stellen-Council',
+  const batches=[];
+  for(let offset=0;offset<candidates.length;offset+=12) batches.push(candidates.slice(offset,offset+12));
+  const ratings=await Promise.all(batches.map(batch=>run('Stellen-Council',
     'Bewerte jede Anzeige einzeln im Suchgebiet. Skala: duties 0–50 für Hauptaufgaben, skills 0–30 für Kenntnisse, experience 0–20 für Erfahrungsniveau. Empfehlung nur bei belegter Passung. Fehlender Abschluss und Erfahrungsjahre allein sind kein Ausschluss. Begründe Treffer und Lücken. Für jede Empfehlung gib mindestens ein evidence-Paar mit wörtlichen Auszügen aus cvText und description an. Verwende dieselben target-URLs. Bewerte auch abgelehnte Anzeigen. Keine persönlichen Daten in der Ausgabe und keine Bewerbungsaktionen.',
-    councilResult.pick({decisions:true}),{cvText,query,area,reviewers,candidates},'medium',{model:councilModel}):{decisions:[]};
+    councilResult.pick({decisions:true}),{cvText,query,area,reviewers,candidates:batch},'medium',{model:councilModel})));
+  const decisions=ratings.flatMap(result=>result.decisions);
   return validateCouncilResult({...search,reviewers,decisions},packet).result;
 }
